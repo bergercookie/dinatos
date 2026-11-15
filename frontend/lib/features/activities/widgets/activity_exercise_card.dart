@@ -662,6 +662,7 @@ class ActivitySetRow extends StatelessWidget {
             ),
             SetStopwatch(
               seconds: set.durationSeconds,
+              targetSeconds: set.suggestedDurationSeconds,
               completed: set.completed,
               // Stopping the timer finishes the set.
               onStopped: (seconds) => onChanged(_complete(set, durationSeconds: seconds)),
@@ -787,6 +788,7 @@ class SetStopwatch extends StatefulWidget {
     super.key,
     required this.seconds,
     required this.onStopped,
+    this.targetSeconds,
     this.completed = false,
     this.now = DateTime.now,
   });
@@ -794,6 +796,10 @@ class SetStopwatch extends StatefulWidget {
   /// The set's current duration, as held by the model.
   final int? seconds;
   final ValueChanged<int> onStopped;
+
+  /// The routine's time cue for this set. Once the running timer surpasses it,
+  /// the device vibrates once (see [_alertIfOverTarget]).
+  final int? targetSeconds;
 
   /// Whether the set is ticked as done. Ticking it while the timer runs stops
   /// the timer, reporting the elapsed time through [onStopped].
@@ -813,6 +819,10 @@ class _SetStopwatchState extends State<SetStopwatch> with AutomaticKeepAliveClie
 
   bool get _running => _startedAt != null;
 
+  /// Whether the target has already been surpassed in this set, so the
+  /// vibration fires once per set rather than on every tick past it.
+  bool _alerted = false;
+
   /// A running timer lives only in this State, so scrolling its card out of
   /// the (lazy) list must not dispose it -- that would silently reset it to 0.
   @override
@@ -820,6 +830,13 @@ class _SetStopwatchState extends State<SetStopwatch> with AutomaticKeepAliveClie
 
   Duration get _elapsed =>
       _accumulated + (_startedAt == null ? Duration.zero : widget.now().difference(_startedAt!));
+
+  void _alertIfOverTarget() {
+    final target = widget.targetSeconds;
+    if (_alerted || target == null || _elapsed <= Duration(seconds: target)) return;
+    _alerted = true;
+    HapticFeedback.vibrate();
+  }
 
   @override
   void didUpdateWidget(SetStopwatch old) {
@@ -847,7 +864,13 @@ class _SetStopwatchState extends State<SetStopwatch> with AutomaticKeepAliveClie
       widget.onStopped(_accumulated.inSeconds);
     } else {
       _startedAt = widget.now();
-      _ticker = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+      // Resuming past the target has already alerted (or was never meant to).
+      final target = widget.targetSeconds;
+      _alerted = target != null && _elapsed > Duration(seconds: target);
+      _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+        _alertIfOverTarget();
+        setState(() {});
+      });
       setState(() {});
       updateKeepAlive();
     }
