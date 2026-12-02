@@ -129,6 +129,21 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
     widget.onChanged(_exercise.copyWith(sets: List.of(_exercise.sets)..removeAt(index)));
   }
 
+  /// Puts a copy of the set at [index] right after it. An empty set already
+  /// next in line is overwritten with the copy instead of a new row being
+  /// added, so a live workout's pre-made blank row is filled, not doubled.
+  void _duplicateSetAt(int index) {
+    final sets = List.of(_exercise.sets);
+    final source = sets[index];
+    final next = index + 1 < sets.length ? sets[index + 1] : null;
+    if (next != null && next.isBlank) {
+      sets[index + 1] = source.duplicate(uid: next.uid);
+    } else {
+      sets.insert(index + 1, source.duplicate(uid: nextUid()));
+    }
+    widget.onChanged(_exercise.copyWith(sets: sets));
+  }
+
   void _updateSetAt(int index, ActivitySet updated) {
     widget.onChanged(_exercise.copyWith(sets: List.of(_exercise.sets)..[index] = updated));
   }
@@ -310,6 +325,7 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
                   showDuration: catalog?.tracksDuration ?? false,
                   onChanged: (updated) => _updateSetAt(i, updated),
                   onRemove: () => _removeSetAt(i),
+                  onDuplicate: () => _duplicateSetAt(i),
                 ),
               TextButton.icon(
                 onPressed: _addSet,
@@ -449,7 +465,7 @@ class _MetadataChip extends StatelessWidget {
   }
 }
 
-enum _SetAction { plateCalculator, remove }
+enum _SetAction { plateCalculator, duplicate, remove }
 
 /// One colour per superset, picked from its "A", "B", ... label. Green is left
 /// out on purpose: it already means "set done" here.
@@ -481,6 +497,7 @@ class ActivitySetRow extends StatelessWidget {
     required this.set,
     required this.onChanged,
     required this.onRemove,
+    this.onDuplicate,
     this.weightEnabled = true,
     this.plateCalculatorEnabled = false,
     this.previous,
@@ -515,6 +532,9 @@ class ActivitySetRow extends StatelessWidget {
   final bool plateCalculatorEnabled;
   final ValueChanged<ActivitySet> onChanged;
   final VoidCallback onRemove;
+
+  /// Adds a copy of this set right after it; the menu offers it only when given.
+  final VoidCallback? onDuplicate;
 
   static String? _hint(num? value) => value == null ? null : formatKg(value.toDouble());
 
@@ -686,6 +706,8 @@ class ActivitySetRow extends StatelessWidget {
             onSelected: (value) {
               if (value == _SetAction.plateCalculator) {
                 showPlateCalculator(context, targetKg: set.weightKg);
+              } else if (value == _SetAction.duplicate) {
+                onDuplicate?.call();
               } else if (value == _SetAction.remove) {
                 onRemove();
               }
@@ -695,6 +717,11 @@ class ActivitySetRow extends StatelessWidget {
                 const PopupMenuItem<Object>(
                   value: _SetAction.plateCalculator,
                   child: Text('Plate calculator'),
+                ),
+              if (onDuplicate != null)
+                const PopupMenuItem<Object>(
+                  value: _SetAction.duplicate,
+                  child: Text('Duplicate set'),
                 ),
               const PopupMenuItem<Object>(value: _SetAction.remove, child: Text('Remove set')),
             ],

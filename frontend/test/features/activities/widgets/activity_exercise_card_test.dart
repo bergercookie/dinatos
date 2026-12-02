@@ -311,6 +311,59 @@ void _cardTests() {
       expect(find.text('warmup'), findsNothing);
     });
 
+    testWidgets('duplicate puts an identical, unsaved copy right after the set', (tester) async {
+      await tester.pumpWidget(
+        const _Harness(
+          initial: ActivityExercise(
+            exerciseId: 5,
+            sets: [
+              ActivitySet(id: 7, uid: 90001, position: 1, weightKg: 80, reps: 5, distanceKm: 1.5),
+              ActivitySet(id: 8, uid: 90002, position: 2, weightKg: 60, reps: 8, completed: false),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Set options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Duplicate set'));
+      await tester.pumpAndSettle();
+
+      final sets = _state(tester).exercise.sets;
+      expect(sets, hasLength(3));
+      expect(sets[1].weightKg, 80);
+      expect(sets[1].reps, 5);
+      expect(sets[1].distanceKm, 1.5);
+      expect(sets[1].completed, isTrue);
+      expect(sets[1].id, isNull);
+      expect(sets[1].position, isNull);
+      expect(sets[1].uid, isNot(sets[0].uid));
+      expect(sets[2].id, 8);
+    });
+
+    testWidgets('duplicate overwrites an empty set that is next in line', (tester) async {
+      await tester.pumpWidget(
+        const _Harness(
+          initial: ActivityExercise(
+            exerciseId: 5,
+            sets: [
+              ActivitySet(uid: 90001, weightKg: 40, reps: 10, completed: false),
+              ActivitySet(uid: 90002, completed: false),
+            ],
+          ),
+        ),
+      );
+      await tester.tap(find.byTooltip('Set options').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Duplicate set'));
+      await tester.pumpAndSettle();
+
+      final sets = _state(tester).exercise.sets;
+      expect(sets, hasLength(2));
+      expect(sets[1].weightKg, 40);
+      expect(sets[1].reps, 10);
+      expect(sets[1].uid, 90002);
+    });
+
     testWidgets('there is no RPE field', (tester) async {
       await tester.pumpWidget(
         const _Harness(initial: ActivityExercise(exerciseId: 5, sets: [ActivitySet()])),
