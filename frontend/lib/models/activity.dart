@@ -94,6 +94,30 @@ class ActivitySet {
     suggestedReps: suggestedReps,
     suggestedDurationSeconds: suggestedDurationSeconds,
   );
+
+  /// Nothing entered yet and not ticked off: an empty row a live workout
+  /// leaves for the next set. Suggestions don't count -- they are only hints.
+  bool get isBlank =>
+      !completed &&
+      weightKg == null &&
+      reps == null &&
+      distanceKm == null &&
+      durationSeconds == null;
+
+  /// A copy of this set as a separate, new set: same measurements, type and
+  /// completion status, but no server [id] or [position] of its own, and the
+  /// given [uid] as its row key.
+  ActivitySet duplicate({required int uid}) => ActivitySet(
+    uid: uid,
+    setType: setType,
+    weightKg: weightKg,
+    reps: reps,
+    distanceKm: distanceKm,
+    durationSeconds: durationSeconds,
+    completed: completed,
+    suggestedReps: suggestedReps,
+    suggestedDurationSeconds: suggestedDurationSeconds,
+  );
 }
 
 class ActivityExercise {
