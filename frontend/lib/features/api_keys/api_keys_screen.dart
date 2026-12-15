@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api_exception.dart';
+import '../../core/app_info.dart';
 import '../../core/async_value_view.dart';
 import '../../core/design_tokens.dart';
+import '../../core/external_link.dart';
 import '../../core/widgets/app_list_card.dart';
 import '../../core/widgets/empty_state.dart';
 import '../../core/widgets/responsive_body.dart';
@@ -100,6 +102,16 @@ class ApiKeysScreen extends ConsumerWidget {
                   'name and last characters are kept, so copy it straight away. Delete a key '
                   'to cut that tool off.',
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    icon: const Icon(Icons.open_in_new_rounded),
+                    label: const Text('How to connect a client'),
+                    onPressed: () =>
+                        openExternalLink(context, ref, '$docsUrl/user-guide/mcp-server.html'),
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
                 if (data.isEmpty)
