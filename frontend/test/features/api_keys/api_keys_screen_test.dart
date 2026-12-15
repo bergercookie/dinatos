@@ -1,4 +1,5 @@
 import 'package:dinatos_frontend/core/api_exception.dart';
+import 'package:dinatos_frontend/core/external_link.dart';
 import 'package:dinatos_frontend/features/api_keys/api_keys_repository.dart';
 import 'package:dinatos_frontend/features/api_keys/api_keys_screen.dart';
 import 'package:dinatos_frontend/models/api_key.dart';
@@ -58,6 +59,30 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the setup guide link opens the MCP page of the docs', (tester) async {
+    Uri? opened;
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          apiKeysRepositoryProvider.overrideWithValue(repository),
+          urlOpenerProvider.overrideWithValue((uri) async {
+            opened = uri;
+            return true;
+          }),
+        ],
+        child: const MaterialApp(home: ApiKeysScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('How to connect a client'));
+    await tester.pumpAndSettle();
+    expect(opened.toString(), 'https://bergercookie.dev/dinatos/user-guide/mcp-server.html');
+  });
 
   testWidgets('lists keys by name and last characters only, never the key', (tester) async {
     await pump(tester);
