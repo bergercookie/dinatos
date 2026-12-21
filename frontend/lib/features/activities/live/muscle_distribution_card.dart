@@ -13,6 +13,10 @@ import 'muscle_volume.dart';
 /// distribution of [exercises], plus (when [showSetCount] is set) the total
 /// number of sets in the header. Shared by the live workout page and the
 /// routine/activity editing forms so they all show the same thing.
+/// Height of the chart area, the same whether it shows the placeholder, a bar
+/// list or the radar.
+const double _chartHeight = 300;
+
 class MuscleDistributionCard extends StatelessWidget {
   const MuscleDistributionCard({
     super.key,
@@ -54,6 +58,9 @@ class MuscleDistributionCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AppSpacing.md),
+            // A fixed-height chart area: the first logged set swaps the placeholder
+            // for the chart, and a card that grows then pushes everything below
+            // it (in a live workout, the exercises in view) down the screen.
             AsyncValueView(
               value: catalog,
               builder: (context, exercisesCatalog) {
@@ -61,7 +68,10 @@ class MuscleDistributionCard extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MuscleRadarChart(volumes: volumes),
+                    SizedBox(
+                      height: _chartHeight,
+                      child: Center(child: MuscleRadarChart(volumes: volumes)),
+                    ),
                     if (footerBuilder != null) ...[
                       const SizedBox(height: AppSpacing.md),
                       footerBuilder!(context, volumes),

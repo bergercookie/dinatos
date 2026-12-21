@@ -1,6 +1,7 @@
 import 'package:dinatos_frontend/core/dio_provider.dart';
 import 'package:dinatos_frontend/features/activities/live/live_activity_screen.dart';
 import 'package:dinatos_frontend/features/activities/live/live_session.dart';
+import 'package:dinatos_frontend/features/activities/live/muscle_distribution_card.dart';
 import 'package:dinatos_frontend/features/activities/live/muscle_radar_chart.dart';
 import 'package:dinatos_frontend/models/activity.dart';
 import 'package:dinatos_frontend/models/routine.dart';
@@ -145,7 +146,8 @@ void main() {
     when(() => dio.get<List<dynamic>>('/exercises', queryParameters: any(named: 'queryParameters')))
         .thenAnswer(
           (_) async => _ok<List<dynamic>>('/exercises', [
-            _exercise(1, 'Bench Press', primary: ['chest']),
+            // Three muscles on the first exercise: the first set draws the radar.
+            _exercise(1, 'Bench Press', primary: ['chest', 'triceps', 'shoulders']),
             _exercise(2, 'Row', primary: ['lats']),
             _exercise(3, 'Squat', primary: ['quadriceps']),
           ]),
@@ -166,7 +168,10 @@ void main() {
       for (var n = 1; n <= 4; n++)
         ActivityExercise(
           exerciseId: const [1, 2, 3, 1][n - 1],
-          sets: [for (var k = 0; k < 3; k++) ActivitySet(uid: n * 10 + k, completed: false)],
+          sets: [
+            for (var k = 0; k < 3; k++)
+              ActivitySet(uid: n * 10 + k, weightKg: 60, reps: 8, completed: false),
+          ],
         ),
     ]);
     await tester.pumpWidget(
@@ -190,11 +195,14 @@ void main() {
     final tick = find.byKey(const ValueKey('set-done')).first;
     final tickY = tester.getTopLeft(tick).dy;
     expect(find.text('Muscles targeted'), findsOneWidget);
+    final cardHeight = tester.getSize(find.byType(MuscleDistributionCard)).height;
     await tester.tap(tick);
     await tester.pumpAndSettle();
 
     expect(container.read(liveActivityProvider)!.totalSets, 1);
     expect(find.byType(MuscleRadarChart), findsOneWidget);
+    // The card did not change size, so nothing above the exercises moved.
+    expect(tester.getSize(find.byType(MuscleDistributionCard)).height, cardHeight);
     expect(tester.state<ScrollableState>(scrollable.first).position.pixels, offset);
     // What was under the finger is still there, not pushed down by the chart.
     expect(tester.getTopLeft(tick).dy, tickY);
