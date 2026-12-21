@@ -18,6 +18,7 @@ import 'bulk_add_sheet.dart';
 import 'elapsed_timer.dart';
 import 'live_session.dart';
 import 'muscle_distribution_card.dart';
+import 'keep_awake.dart';
 import 'workout_outline.dart';
 
 /// The interactive "I'm at the gym right now" workflow -- in contrast to
@@ -186,178 +187,184 @@ class LiveActivityScreen extends ConsumerWidget {
     final exercisesAsync = ref.watch(exerciseListProvider);
     final labels = supersetLabels([for (final e in session.exercises) e.supersetGroup]);
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Live workout'),
-        actions: [
-          IconButton(
-            tooltip: 'Workout outline',
-            icon: const Icon(Icons.format_list_numbered),
-            onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => const WorkoutOutlineScreen())),
-          ),
-        ],
-        leading: IconButton(
-          tooltip: 'Discard workout',
-          icon: const Icon(Icons.close),
-          onPressed: () async {
-            if (await _confirmDiscard(context)) {
-              ref.read(liveActivityProvider.notifier).discard();
-              if (context.mounted) context.go('/activities');
-            }
-          },
-        ),
-      ),
-      body: ResponsiveBody(
-        // Slivers rather than one ListView, so the exercises can be a
-        // SliverReorderableList that auto-scrolls this same scroll view while
-        // a card is dragged to the edge.
-        child: CustomScrollView(
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _StatTile(
-                          icon: Icons.timer_outlined,
-                          label: 'Time',
-                          // `until: pausedAt` freezes the display while paused.
-                          value: ElapsedTimer(
-                            since: session.clockOrigin,
-                            until: session.pausedAt,
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                          trailingIcon: session.isPaused ? Icons.pause_circle_outline : null,
-                          onTap: () => _showStopwatchControls(context, ref),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: _StatTile(
-                          icon: Icons.checklist_rounded,
-                          label: 'Sets done',
-                          value: Text(
-                            '${session.totalSets}',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: _StatTile(
-                          icon: Icons.fitness_center,
-                          label: 'Volume lifted',
-                          value: Text(
-                            '${session.totalVolumeKg.toStringAsFixed(0)} kg',
-                            style: Theme.of(context).textTheme.headlineSmall,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  MuscleDistributionCard(exercises: session.exercises, catalog: exercisesAsync),
-                  const SizedBox(height: AppSpacing.lg),
-                  Text('Exercises', style: Theme.of(context).textTheme.titleMedium),
-                  const SizedBox(height: AppSpacing.sm),
-                ]),
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              sliver: SliverReorderableList(
-                itemCount: session.exercises.length,
-                onReorderItem: (oldIndex, newIndex) {
-                  if (newIndex != oldIndex) {
-                    ref.read(liveActivityProvider.notifier).moveExercise(oldIndex, newIndex);
-                  }
-                },
-                itemBuilder: (context, i) {
-                  final key = ValueKey(
-                    itemKeyOf(uid: session.exercises[i].uid, id: session.exercises[i].id, index: i),
-                  );
-                  // Long-press-and-drag anywhere on the card (a plain drag
-                  // would fight scrolling and the text fields).
-                  return ReorderableDelayedDragStartListener(
-                    key: key,
-                    index: i,
-                    child: _LiveExerciseCard(
-                      index: i,
-                      count: session.exercises.length,
-                      exercise: session.exercises[i],
-                      supersetLabel: labels[i],
-                      catalogExercise: exercisesAsync.valueOrNull?.firstWhere(
-                        (e) => e.id == session.exercises[i].exerciseId,
-                        orElse: () => Exercise(name: '#${session.exercises[i].exerciseId}'),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xxl),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  const SizedBox(height: AppSpacing.sm),
-                  AsyncValueView(
-                    value: exercisesAsync,
-                    builder: (context, allExercises) => OnboardingTarget(
-                      id: 'live-add-exercise',
-                      child: OutlinedButton.icon(
-                        onPressed: () async {
-                          final exercise = await showExercisePicker(
-                            context,
-                            exercises: allExercises,
-                          );
-                          if (exercise != null) {
-                            ref.read(liveActivityProvider.notifier).addExercise(exercise.id!);
-                          }
-                        },
-                        icon: const Icon(Icons.add),
-                        label: const Text('Add exercise'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  // Several at once, by typing a numbered list;
-                  // the sheet explains the format itself.
-                  AsyncValueView(
-                    value: exercisesAsync,
-                    builder: (context, allExercises) => OutlinedButton.icon(
-                      onPressed: () async {
-                        final chosen = await showBulkAddSheet(context, exercises: allExercises);
-                        if (chosen != null) {
-                          ref.read(liveActivityProvider.notifier).addExercises([
-                            for (final e in chosen) e.id!,
-                          ]);
-                        }
-                      },
-                      icon: const Icon(Icons.playlist_add),
-                      label: const Text('Add several (type a list)'),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xl),
-                  OnboardingTarget(
-                    id: 'live-finish',
-                    child: FilledButton.icon(
-                      onPressed: () async {
-                        if (!await _confirmFinish(context, session)) return;
-                        ref.read(liveActivityProvider.notifier).finish();
-                        if (context.mounted) context.go('/activities/live/summary');
-                      },
-                      icon: const Icon(Icons.flag_outlined),
-                      label: const Text('Finish workout'),
-                    ),
-                  ),
-                ]),
-              ),
+    return KeepAwakeDuringWorkout(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Live workout'),
+          actions: [
+            IconButton(
+              tooltip: 'Workout outline',
+              icon: const Icon(Icons.format_list_numbered),
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: (_) => const WorkoutOutlineScreen())),
             ),
           ],
+          leading: IconButton(
+            tooltip: 'Discard workout',
+            icon: const Icon(Icons.close),
+            onPressed: () async {
+              if (await _confirmDiscard(context)) {
+                ref.read(liveActivityProvider.notifier).discard();
+                if (context.mounted) context.go('/activities');
+              }
+            },
+          ),
+        ),
+        body: ResponsiveBody(
+          // Slivers rather than one ListView, so the exercises can be a
+          // SliverReorderableList that auto-scrolls this same scroll view while
+          // a card is dragged to the edge.
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _StatTile(
+                            icon: Icons.timer_outlined,
+                            label: 'Time',
+                            // `until: pausedAt` freezes the display while paused.
+                            value: ElapsedTimer(
+                              since: session.clockOrigin,
+                              until: session.pausedAt,
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                            trailingIcon: session.isPaused ? Icons.pause_circle_outline : null,
+                            onTap: () => _showStopwatchControls(context, ref),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: _StatTile(
+                            icon: Icons.checklist_rounded,
+                            label: 'Sets done',
+                            value: Text(
+                              '${session.totalSets}',
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: _StatTile(
+                            icon: Icons.fitness_center,
+                            label: 'Volume lifted',
+                            value: Text(
+                              '${session.totalVolumeKg.toStringAsFixed(0)} kg',
+                              style: Theme.of(context).textTheme.headlineSmall,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    MuscleDistributionCard(exercises: session.exercises, catalog: exercisesAsync),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text('Exercises', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: AppSpacing.sm),
+                  ]),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+                sliver: SliverReorderableList(
+                  itemCount: session.exercises.length,
+                  onReorderItem: (oldIndex, newIndex) {
+                    if (newIndex != oldIndex) {
+                      ref.read(liveActivityProvider.notifier).moveExercise(oldIndex, newIndex);
+                    }
+                  },
+                  itemBuilder: (context, i) {
+                    final key = ValueKey(
+                      itemKeyOf(
+                        uid: session.exercises[i].uid,
+                        id: session.exercises[i].id,
+                        index: i,
+                      ),
+                    );
+                    // Long-press-and-drag anywhere on the card (a plain drag
+                    // would fight scrolling and the text fields).
+                    return ReorderableDelayedDragStartListener(
+                      key: key,
+                      index: i,
+                      child: _LiveExerciseCard(
+                        index: i,
+                        count: session.exercises.length,
+                        exercise: session.exercises[i],
+                        supersetLabel: labels[i],
+                        catalogExercise: exercisesAsync.valueOrNull?.firstWhere(
+                          (e) => e.id == session.exercises[i].exerciseId,
+                          orElse: () => Exercise(name: '#${session.exercises[i].exerciseId}'),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.xxl),
+                sliver: SliverList(
+                  delegate: SliverChildListDelegate([
+                    const SizedBox(height: AppSpacing.sm),
+                    AsyncValueView(
+                      value: exercisesAsync,
+                      builder: (context, allExercises) => OnboardingTarget(
+                        id: 'live-add-exercise',
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final exercise = await showExercisePicker(
+                              context,
+                              exercises: allExercises,
+                            );
+                            if (exercise != null) {
+                              ref.read(liveActivityProvider.notifier).addExercise(exercise.id!);
+                            }
+                          },
+                          icon: const Icon(Icons.add),
+                          label: const Text('Add exercise'),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    // Several at once, by typing a numbered list;
+                    // the sheet explains the format itself.
+                    AsyncValueView(
+                      value: exercisesAsync,
+                      builder: (context, allExercises) => OutlinedButton.icon(
+                        onPressed: () async {
+                          final chosen = await showBulkAddSheet(context, exercises: allExercises);
+                          if (chosen != null) {
+                            ref.read(liveActivityProvider.notifier).addExercises([
+                              for (final e in chosen) e.id!,
+                            ]);
+                          }
+                        },
+                        icon: const Icon(Icons.playlist_add),
+                        label: const Text('Add several (type a list)'),
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    OnboardingTarget(
+                      id: 'live-finish',
+                      child: FilledButton.icon(
+                        onPressed: () async {
+                          if (!await _confirmFinish(context, session)) return;
+                          ref.read(liveActivityProvider.notifier).finish();
+                          if (context.mounted) context.go('/activities/live/summary');
+                        },
+                        icon: const Icon(Icons.flag_outlined),
+                        label: const Text('Finish workout'),
+                      ),
+                    ),
+                  ]),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

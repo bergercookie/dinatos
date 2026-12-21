@@ -10,6 +10,7 @@ import '../../core/auth/auth_state.dart';
 import '../../core/design_tokens.dart';
 import '../../core/external_link.dart';
 import '../../core/insecure_tls_provider.dart';
+import '../../core/keep_awake_provider.dart';
 import '../../core/server_url_provider.dart';
 import '../../core/theme_mode_provider.dart';
 import '../../core/widgets/error_banner.dart';
@@ -383,6 +384,17 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
             ),
             const SizedBox(height: AppSpacing.xl),
           ],
+          const _SectionHeader('Workouts'),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.screen_lock_portrait_outlined),
+              title: const Text('Keep screen awake during a workout'),
+              subtitle: const Text('The screen stays on while a live workout is running'),
+              value: ref.watch(keepScreenAwakeProvider),
+              onChanged: (value) => ref.read(keepScreenAwakeProvider.notifier).set(value),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
           const _SectionHeader('Data'),
           Card(
             child: Column(
