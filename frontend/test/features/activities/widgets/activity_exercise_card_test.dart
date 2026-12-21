@@ -576,6 +576,43 @@ void _collapsibleTests() {
       expect(find.byKey(const Key('collapsedSummary')), findsNothing);
     });
 
+    testWidgets('a collapsed card shows a tick only once every set is done', (tester) async {
+      Widget card(List<ActivitySet> sets) => MaterialApp(
+        home: Scaffold(
+          body: ActivityExerciseCard(
+            exercise: ActivityExercise(exerciseId: 1, sets: sets, collapsed: true),
+            catalogExercise: const Exercise(id: 1, name: 'Squat'),
+            collapsible: true,
+            onChanged: (_) {},
+            onRemove: () {},
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        card(const [
+          ActivitySet(uid: 1, weightKg: 100, reps: 5),
+          ActivitySet(uid: 2, weightKg: 100, reps: 5, completed: false),
+        ]),
+      );
+      expect(find.text('1 of 2 sets done'), findsOneWidget);
+      expect(
+        tester.widget<Icon>(find.byKey(const Key('collapsedSetsDone'))).icon,
+        Icons.radio_button_unchecked,
+      );
+
+      await tester.pumpWidget(
+        card(const [
+          ActivitySet(uid: 1, weightKg: 100, reps: 5),
+          ActivitySet(uid: 2, weightKg: 100, reps: 5),
+        ]),
+      );
+      expect(
+        tester.widget<Icon>(find.byKey(const Key('collapsedSetsDone'))).icon,
+        Icons.check_circle,
+      );
+    });
+
     testWidgets('stays collapsed when the card is disposed and rebuilt (scrolled away)', (
       tester,
     ) async {

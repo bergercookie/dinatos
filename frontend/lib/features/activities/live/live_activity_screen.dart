@@ -18,6 +18,7 @@ import 'bulk_add_sheet.dart';
 import 'elapsed_timer.dart';
 import 'live_session.dart';
 import 'muscle_distribution_card.dart';
+import 'workout_outline.dart';
 
 /// The interactive "I'm at the gym right now" workflow -- in contrast to
 /// [ActivityFormScreen]'s after-the-fact log entry, sets are added one at a
@@ -188,6 +189,15 @@ class LiveActivityScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Live workout'),
+        actions: [
+          IconButton(
+            tooltip: 'Workout outline',
+            icon: const Icon(Icons.format_list_numbered),
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => const WorkoutOutlineScreen())),
+          ),
+        ],
         leading: IconButton(
           tooltip: 'Discard workout',
           icon: const Icon(Icons.close),

@@ -288,7 +288,18 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
               Padding(
                 key: const Key('collapsedSummary'),
                 padding: const EdgeInsets.only(left: 12, bottom: 4),
-                child: Text(_collapsedSummary(), style: Theme.of(context).textTheme.bodySmall),
+                child: Row(
+                  children: [
+                    _SetsDoneIcon(exercise: _exercise),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        _collapsedSummary(),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
               )
             else ...[
               if (catalog != null) _ExerciseMetadataChips(exercise: catalog),
@@ -345,6 +356,28 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
     if (total == 0) return 'No sets yet';
     final done = _exercise.completedSets.length;
     return '$done of $total ${total == 1 ? 'set' : 'sets'} done';
+  }
+}
+
+/// A tick when every set of [exercise] is done, an empty circle otherwise --
+/// shown beside the summary of a collapsed card, so a folded exercise still
+/// says whether it is finished.
+class _SetsDoneIcon extends StatelessWidget {
+  const _SetsDoneIcon({required this.exercise});
+
+  final ActivityExercise exercise;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = exercise.sets.length;
+    final allDone = total > 0 && exercise.completedSets.length == total;
+    return Icon(
+      allDone ? Icons.check_circle : Icons.radio_button_unchecked,
+      key: const Key('collapsedSetsDone'),
+      size: 18,
+      color: allDone ? _doneGreen(context) : Theme.of(context).colorScheme.onSurfaceVariant,
+      semanticLabel: allDone ? 'All sets done' : 'Sets not all done',
+    );
   }
 }
 

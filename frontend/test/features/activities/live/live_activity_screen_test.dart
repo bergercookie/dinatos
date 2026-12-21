@@ -1,6 +1,7 @@
 import 'package:dinatos_frontend/core/dio_provider.dart';
 import 'package:dinatos_frontend/features/activities/live/live_activity_screen.dart';
 import 'package:dinatos_frontend/features/activities/live/live_session.dart';
+import 'package:dinatos_frontend/features/activities/live/muscle_radar_chart.dart';
 import 'package:dinatos_frontend/models/activity.dart';
 import 'package:dinatos_frontend/models/routine.dart';
 import 'package:dio/dio.dart';
@@ -23,7 +24,12 @@ DioException _offline() => DioException(
   type: DioExceptionType.connectionError,
 );
 
-Map<String, dynamic> _exercise(int id, String name, {String? equipment = 'barbell'}) => {
+Map<String, dynamic> _exercise(
+  int id,
+  String name, {
+  String? equipment = 'barbell',
+  List<String> primary = const [],
+}) => {
   'id': id,
   'name': name,
   'tracks_weight': true,
@@ -32,7 +38,7 @@ Map<String, dynamic> _exercise(int id, String name, {String? equipment = 'barbel
   'tracks_duration': false,
   'is_custom': true,
   'equipment': equipment,
-  'primary_muscles': <String>[],
+  'primary_muscles': primary,
   'secondary_muscles': <String>[],
 };
 
@@ -129,6 +135,71 @@ TextField _field(WidgetTester tester, String label, {int index = 0}) =>
     tester.widget<TextField>(find.widgetWithText(TextField, label).at(index));
 
 void main() {
+  testWidgets('completing the first set keeps the scroll position, phone-sized', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Three muscles targeted, so completing a set draws the radar chart for the
+    // first time -- the moment the reported jump happens.
+    final dio = buildMockDio();
+    when(() => dio.get<List<dynamic>>('/exercises', queryParameters: any(named: 'queryParameters')))
+        .thenAnswer(
+          (_) async => _ok<List<dynamic>>('/exercises', [
+            _exercise(1, 'Bench Press', primary: ['chest']),
+            _exercise(2, 'Row', primary: ['lats']),
+            _exercise(3, 'Squat', primary: ['quadriceps']),
+          ]),
+        );
+    when(
+      () => dio.get<List<dynamic>>(
+        any(that: startsWith('/exercises/')),
+        queryParameters: any(named: 'queryParameters'),
+      ),
+    ).thenAnswer((_) async => _ok<List<dynamic>>('/history', <dynamic>[]));
+    when(() => dio.get<Map<String, dynamic>>(any(that: startsWith('/exercises/')))).thenAnswer(
+      (_) async => _ok<Map<String, dynamic>>('/records', {'max_weight_kg': null, 'max_reps': null}),
+    );
+    final container = ProviderContainer(overrides: [dioProvider.overrideWithValue(dio)]);
+    addTearDown(container.dispose);
+    container.read(liveActivityProvider.notifier).start();
+    container.read(liveActivityProvider.notifier).loadForTest([
+      for (var n = 1; n <= 4; n++)
+        ActivityExercise(
+          exerciseId: const [1, 2, 3, 1][n - 1],
+          sets: [for (var k = 0; k < 3; k++) ActivitySet(uid: n * 10 + k, completed: false)],
+        ),
+    ]);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: LiveActivityScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final scrollable = find.descendant(
+      of: find.byType(CustomScrollView),
+      matching: find.byType(Scrollable),
+    );
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -150));
+    await tester.pumpAndSettle();
+    final offset = tester.state<ScrollableState>(scrollable.first).position.pixels;
+    expect(offset, greaterThan(0));
+
+    // The first set of the first exercise: on screen, below the muscle card.
+    final tick = find.byKey(const ValueKey('set-done')).first;
+    final tickY = tester.getTopLeft(tick).dy;
+    expect(find.text('Muscles targeted'), findsOneWidget);
+    await tester.tap(tick);
+    await tester.pumpAndSettle();
+
+    expect(container.read(liveActivityProvider)!.totalSets, 1);
+    expect(find.byType(MuscleRadarChart), findsOneWidget);
+    expect(tester.state<ScrollableState>(scrollable.first).position.pixels, offset);
+    // What was under the finger is still there, not pushed down by the chart.
+    expect(tester.getTopLeft(tick).dy, tickY);
+  });
+
   testWidgets('Add several adds each confirmed exercise, with no sets', (tester) async {
     final container = await _pump(tester, _dio());
 
