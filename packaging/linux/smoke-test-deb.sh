@@ -33,10 +33,8 @@ docker run --rm -v "${DEB}:/pkg/dinatos.deb:ro" "${IMAGE}" bash -euo pipefail -c
   # Launch it: still alive after 10s (timeout exits 124) means it started.
   rc=0
   # The keyring is unlocked with an empty password, as a fresh desktop login would.
-  timeout 10 dbus-run-session -- bash -c '
-    eval "$(printf "\n" | gnome-keyring-daemon --unlock --components=secrets)"
-    xvfb-run -a dinatos
-  ' || rc=$?
+  # shellcheck disable=SC2016 # the inner shell expands the $(...), after the bus starts
+  timeout 10 dbus-run-session -- bash -c '\''eval "$(printf "\n" | gnome-keyring-daemon --unlock --components=secrets)"; exec xvfb-run -a dinatos'\'' || rc=$?
   if [ "$rc" -ne 124 ]; then
     echo "FAIL: dinatos exited early with status $rc" >&2
     exit 1
