@@ -11,6 +11,7 @@ import '../../../models/superset.dart';
 import '../../../models/uid.dart';
 import '../../exercises/exercise_picker.dart';
 import '../../exercises/exercises_providers.dart';
+import '../../../core/show_completed_sets_provider.dart';
 import '../../onboarding/onboarding_overlay.dart';
 import '../../progress/exercise_progress_screen.dart';
 import '../widgets/activity_exercise_card.dart';
@@ -192,6 +193,20 @@ class LiveActivityScreen extends ConsumerWidget {
         appBar: AppBar(
           title: const Text('Live workout'),
           actions: [
+            IconButton(
+              tooltip: ref.watch(showCompletedSetsProvider)
+                  ? 'Hide completed sets'
+                  : 'Show completed sets',
+              icon: Icon(
+                ref.watch(showCompletedSetsProvider)
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+              ),
+              onPressed: () {
+                final notifier = ref.read(showCompletedSetsProvider.notifier);
+                notifier.set(!ref.read(showCompletedSetsProvider));
+              },
+            ),
             IconButton(
               tooltip: 'Workout outline',
               icon: const Icon(Icons.format_list_numbered),
@@ -458,6 +473,7 @@ class _LiveExerciseCard extends ConsumerWidget {
       records: ref.watch(exerciseRecordsProvider(exercise.exerciseId)).valueOrNull,
       supersetLabel: supersetLabel,
       collapsible: true,
+      hideCompletedSets: !ref.watch(showCompletedSetsProvider),
       onChanged: (updated) => notifier.updateExerciseAt(index, updated),
       onRemove: () => notifier.removeExerciseAt(index),
       onDuplicate: () => notifier.duplicateExerciseAt(index),

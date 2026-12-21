@@ -44,6 +44,7 @@ class ActivityExerciseCard extends StatefulWidget {
     this.onMoveDown,
     this.onViewProgress,
     this.collapsible = false,
+    this.hideCompletedSets = false,
   });
 
   final ActivityExercise exercise;
@@ -78,6 +79,11 @@ class ActivityExerciseCard extends StatefulWidget {
   /// long live workout where the finished exercises just take up room. Off
   /// by default: a form being filled in has nothing to tuck away.
   final bool collapsible;
+
+  /// Leaves the done sets out of the list (they still count in the totals and
+  /// the summary). Off by default; a live workout turns it on when the person
+  /// has chosen to hide finished sets.
+  final bool hideCompletedSets;
 
   @override
   State<ActivityExerciseCard> createState() => _ActivityExerciseCardState();
@@ -329,25 +335,26 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
                   ),
                 ),
               for (var i = 0; i < _exercise.sets.length; i++)
-                ActivitySetRow(
-                  key: ValueKey(
-                    itemKeyOf(uid: _exercise.sets[i].uid, id: _exercise.sets[i].id, index: i),
+                if (!(widget.hideCompletedSets && _exercise.sets[i].completed))
+                  ActivitySetRow(
+                    key: ValueKey(
+                      itemKeyOf(uid: _exercise.sets[i].uid, id: _exercise.sets[i].id, index: i),
+                    ),
+                    index: i,
+                    set: _exercise.sets[i],
+                    previous: last != null && i < last.sets.length ? last.sets[i] : null,
+                    record: i < recordFlags.length ? recordFlags[i] : null,
+                    weightEnabled: catalog?.equipment != Equipment.bodyOnly,
+                    plateCalculatorEnabled: catalog?.equipment == Equipment.barbell,
+                    // Until the catalog loads, show the defaults (weight x reps).
+                    showWeight: catalog?.tracksWeight ?? true,
+                    showReps: catalog?.tracksReps ?? true,
+                    showDistance: catalog?.tracksDistance ?? false,
+                    showDuration: catalog?.tracksDuration ?? false,
+                    onChanged: (updated) => _updateSetAt(i, updated),
+                    onRemove: () => _removeSetAt(i),
+                    onDuplicate: () => _duplicateSetAt(i),
                   ),
-                  index: i,
-                  set: _exercise.sets[i],
-                  previous: last != null && i < last.sets.length ? last.sets[i] : null,
-                  record: i < recordFlags.length ? recordFlags[i] : null,
-                  weightEnabled: catalog?.equipment != Equipment.bodyOnly,
-                  plateCalculatorEnabled: catalog?.equipment == Equipment.barbell,
-                  // Until the catalog loads, show the defaults (weight x reps).
-                  showWeight: catalog?.tracksWeight ?? true,
-                  showReps: catalog?.tracksReps ?? true,
-                  showDistance: catalog?.tracksDistance ?? false,
-                  showDuration: catalog?.tracksDuration ?? false,
-                  onChanged: (updated) => _updateSetAt(i, updated),
-                  onRemove: () => _removeSetAt(i),
-                  onDuplicate: () => _duplicateSetAt(i),
-                ),
               TextButton.icon(
                 onPressed: _addSet,
                 icon: const Icon(Icons.add),

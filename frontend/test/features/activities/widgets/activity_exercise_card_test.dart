@@ -576,6 +576,43 @@ void _collapsibleTests() {
       expect(find.byKey(const Key('collapsedSummary')), findsNothing);
     });
 
+    testWidgets(
+      'hiding completed sets leaves them out of the rows, and edits still land on the right set',
+      (tester) async {
+        final changes = <ActivityExercise>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ActivityExerciseCard(
+                  exercise: const ActivityExercise(
+                    exerciseId: 1,
+                    sets: [
+                      ActivitySet(uid: 90101, weightKg: 50, reps: 5),
+                      ActivitySet(uid: 90102, weightKg: 60, reps: 5, completed: false),
+                    ],
+                  ),
+                  catalogExercise: const Exercise(id: 1, name: 'Squat'),
+                  hideCompletedSets: true,
+                  onChanged: changes.add,
+                  onRemove: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        // Only the unticked set has a row, so only one weight field is shown.
+        expect(find.widgetWithText(TextField, 'kg'), findsOneWidget);
+        expect(find.text('1 of 2 sets done'), findsNothing);
+
+        await tester.enterText(find.widgetWithText(TextField, 'kg'), '65');
+        await tester.pump();
+        // The edit is applied to the second set (index 1), not the hidden first one.
+        expect(changes.single.sets[0].weightKg, 50);
+        expect(changes.single.sets[1].weightKg, 65);
+      },
+    );
+
     testWidgets('a collapsed card shows a tick only once every set is done', (tester) async {
       Widget card(List<ActivitySet> sets) => MaterialApp(
         home: Scaffold(
