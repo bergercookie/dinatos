@@ -3,8 +3,11 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 
-class BodyMeasurementBase(BaseModel):
-    measured_at: datetime
+class BodyMeasurementFields(BaseModel):
+    """Every reading field except the time it was taken, shared by the app's
+    own endpoints and the webhook, which relaxes the time.
+    """
+
     weight_kg: float | None = None
     fat_percent: float | None = None
     muscle_mass_kg: float | None = None
@@ -40,11 +43,15 @@ class BodyMeasurementBase(BaseModel):
     right_calf_cm: float | None = None
 
 
+class BodyMeasurementBase(BodyMeasurementFields):
+    measured_at: datetime
+
+
 class BodyMeasurementCreate(BodyMeasurementBase):
     pass
 
 
-class BodyMeasurementWebhook(BodyMeasurementBase):
+class BodyMeasurementWebhook(BodyMeasurementFields):
     """What a scale or other device posts to the measurements webhook. The
     time is optional: a device that sends none is recorded as received now.
     """

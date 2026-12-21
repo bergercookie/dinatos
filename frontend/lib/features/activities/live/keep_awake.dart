@@ -52,8 +52,8 @@ class _KeepAwakeDuringWorkoutState extends ConsumerState<KeepAwakeDuringWorkout>
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(keepScreenAwakeProvider, (_, __) => _apply(_wanted()));
-    ref.listen<Object?>(liveActivityProvider, (_, __) => _apply(_wanted()));
+    ref.listen<bool>(keepScreenAwakeProvider, (_, _) => _apply(_wanted()));
+    ref.listen<Object?>(liveActivityProvider, (_, _) => _apply(_wanted()));
     return widget.child;
   }
 

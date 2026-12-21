@@ -18,6 +18,12 @@ analyzer:
     - ios/**
     - windows/**
     - macos/**
+  errors:
+    # Flutter 3.50 deprecated the whole `package:flutter/material.dart` library
+    # in favour of `package:material_ui`, so every file that imports it reports
+    # this. Muted until the imports are migrated, rather than changing every
+    # file in the same release as an SDK upgrade. Remove this once they are.
+    deprecated_member_use: ignore
 
 # `dart format` (and IDE format-on-save) reads the line length from here, so a
 # bare `dart format` matches `just frontend fmt` instead of reflowing every

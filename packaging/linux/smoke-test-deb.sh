@@ -14,7 +14,11 @@ docker run --rm -v "${DEB}:/pkg/dinatos.deb:ro" "${IMAGE}" bash -euo pipefail -c
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
   # xvfb + software GL: the app needs *a* display to start, not a real one.
-  apt-get install -y -qq /pkg/dinatos.deb xvfb libgl1-mesa-dri libegl1 >/dev/null
+  # dbus + gnome-keyring: the app keeps its login token in the Secret Service
+  # (libsecret). A bare container has none, and libsecret aborts the process
+  # on that rather than returning an error, so a desktop-like session runs one.
+  apt-get install -y -qq /pkg/dinatos.deb xvfb libgl1-mesa-dri libegl1 \
+    dbus-x11 gnome-keyring >/dev/null
 
   # Every shared object must resolve and fit this distro'\''s glibc: the
   # dynamic loader reports an unmet GLIBC_x.y requirement as "not found".
@@ -28,7 +32,11 @@ docker run --rm -v "${DEB}:/pkg/dinatos.deb:ro" "${IMAGE}" bash -euo pipefail -c
 
   # Launch it: still alive after 10s (timeout exits 124) means it started.
   rc=0
-  timeout 10 xvfb-run -a dinatos || rc=$?
+  # The keyring is unlocked with an empty password, as a fresh desktop login would.
+  timeout 10 dbus-run-session -- bash -c '
+    eval "$(printf "\n" | gnome-keyring-daemon --unlock --components=secrets)"
+    xvfb-run -a dinatos
+  ' || rc=$?
   if [ "$rc" -ne 124 ]; then
     echo "FAIL: dinatos exited early with status $rc" >&2
     exit 1
