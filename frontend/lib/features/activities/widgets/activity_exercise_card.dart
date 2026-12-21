@@ -108,12 +108,22 @@ class _ActivityExerciseCardState extends State<ActivityExerciseCard> {
     widget.onChanged(_exercise.copyWith(collapsed: !_expanded));
   }
 
+  /// Adds an unticked set that starts from the last set's weight, reps and
+  /// distance, so a repeat of the same work needs no retyping. Duration is not
+  /// carried over: a timed set's stopwatch should start from zero.
   void _addSet() {
+    final last = _exercise.sets.isEmpty ? null : _exercise.sets.last;
     widget.onChanged(
       _exercise.copyWith(
         sets: [
           ..._exercise.sets,
-          ActivitySet(uid: nextUid(), completed: false),
+          ActivitySet(
+            uid: nextUid(),
+            completed: false,
+            weightKg: last?.weightKg,
+            reps: last?.reps,
+            distanceKm: last?.distanceKm,
+          ),
         ],
       ),
     );

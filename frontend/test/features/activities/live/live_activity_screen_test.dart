@@ -208,6 +208,29 @@ void main() {
     expect(tester.getTopLeft(tick).dy, tickY);
   });
 
+  testWidgets('Add set starts from the last set: weight, reps and distance carry over', (
+    tester,
+  ) async {
+    final container = await _pump(tester, _dio());
+    container.read(liveActivityProvider.notifier).addExercise(1);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add set'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'kg').first, '62.5');
+    await tester.enterText(find.widgetWithText(TextField, 'reps').first, '8');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Add set'));
+    await tester.pumpAndSettle();
+
+    final sets = container.read(liveActivityProvider)!.exercises.single.sets;
+    expect(sets, hasLength(2));
+    expect(sets[1].weightKg, 62.5);
+    expect(sets[1].reps, 8);
+    expect(sets[1].completed, isFalse);
+    expect(_field(tester, 'kg', index: 1).controller!.text, '62.5');
+  });
+
   testWidgets('Add several adds each confirmed exercise, with no sets', (tester) async {
     final container = await _pump(tester, _dio());
 
