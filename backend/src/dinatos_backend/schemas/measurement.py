@@ -44,6 +44,14 @@ class BodyMeasurementCreate(BodyMeasurementBase):
     pass
 
 
+class BodyMeasurementWebhook(BodyMeasurementBase):
+    """What a scale or other device posts to the measurements webhook. The
+    time is optional: a device that sends none is recorded as received now.
+    """
+
+    measured_at: datetime | None = None
+
+
 class BodyMeasurementRead(BodyMeasurementBase):
     model_config = ConfigDict(from_attributes=True)
 

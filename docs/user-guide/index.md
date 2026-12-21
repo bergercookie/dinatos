@@ -14,4 +14,5 @@ hevy-import
 intervals-import
 data-export
 mcp-server
+measurement-webhook
 ```

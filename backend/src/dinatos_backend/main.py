@@ -27,6 +27,7 @@ from dinatos_backend.api.routers import (
     planned_workouts,
     profile,
     routines,
+    webhooks,
 )
 from dinatos_backend.config import get_settings
 
@@ -102,6 +103,7 @@ app.include_router(planned_workouts.router)
 app.include_router(calendar.router)
 app.include_router(imports.router)
 app.include_router(intervals_imports.router)
+app.include_router(webhooks.router)
 # The MCP server (streamable HTTP), for LLM clients that take a URL and an API
 # key. Routes, not a Mount: `/mcp` must answer as itself, not redirect to `/mcp/`.
 for _mcp_path in ("/mcp", "/mcp/"):
