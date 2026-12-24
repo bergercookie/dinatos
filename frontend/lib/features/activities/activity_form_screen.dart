@@ -153,9 +153,29 @@ class _ActivityFormScreenState extends ConsumerState<ActivityFormScreen> {
       if (mounted) context.pop();
     } on ApiException catch (error) {
       setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save the workout. Please try again.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+  Future<void> _confirmDelete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this activity?'),
+        content: const Text('Its sets and history are removed for good. This cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _delete();
   }
 
   Future<void> _delete() async {
@@ -189,7 +209,7 @@ class _ActivityFormScreenState extends ConsumerState<ActivityFormScreen> {
           IconButton(
             tooltip: 'Delete activity',
             icon: const Icon(Icons.delete_outline),
-            onPressed: _submitting ? null : _delete,
+            onPressed: _submitting ? null : _confirmDelete,
           ),
         ],
       ),

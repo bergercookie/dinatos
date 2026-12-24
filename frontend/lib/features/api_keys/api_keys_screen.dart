@@ -33,7 +33,9 @@ class ApiKeysScreen extends ConsumerWidget {
       await showDialog<void>(
         context: context,
         barrierDismissible: false,
-        builder: (context) => _KeyCreatedDialog(created: created),
+        // The system back gesture would close it just as well as a tap, and the
+        // key is never shown again, so it can only be left through its own button.
+        builder: (context) => PopScope(canPop: false, child: _KeyCreatedDialog(created: created)),
       );
     } on ApiException catch (error) {
       if (context.mounted) _snack(context, 'Could not create the key: ${error.message}');

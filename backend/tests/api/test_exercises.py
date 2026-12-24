@@ -648,3 +648,24 @@ async def test_instructions_are_capped_in_length(client: AsyncClient) -> None:
         "/exercises", json={"name": "Long One", "instructions": "x" * 20001}
     )
     assert response.status_code == 422
+
+
+async def test_a_duplicate_name_is_a_409_naming_it(client: AsyncClient) -> None:
+    await client.post("/exercises", json={"name": "Bench Press"})
+    duplicate = await client.post("/exercises", json={"name": "Bench Press"})
+    assert duplicate.status_code == 409
+    assert "Bench Press" in duplicate.json()["detail"]
+
+
+async def test_renaming_onto_an_existing_name_is_a_409(client: AsyncClient) -> None:
+    await client.post("/exercises", json={"name": "Row"})
+    created = await client.post("/exercises", json={"name": "Press"})
+    response = await client.patch(f"/exercises/{created.json()['id']}", json={"name": "Row"})
+    assert response.status_code == 409
+
+
+async def test_names_are_stripped_and_a_blank_name_is_refused(client: AsyncClient) -> None:
+    created = await client.post("/exercises", json={"name": "  Squat  "})
+    assert created.json()["name"] == "Squat"
+    blank = await client.post("/exercises", json={"name": "   "})
+    assert blank.status_code == 422

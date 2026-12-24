@@ -251,11 +251,20 @@ class _BackupCardState extends ConsumerState<_BackupCard> {
   }
 
   Future<void> _restore() async {
-    final file = await ref.read(jsonFilePickerProvider)();
+    FileContent? file;
+    try {
+      file = await ref.read(jsonFilePickerProvider)();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
     if (file == null || !mounted) return;
+    final pickedName = file.name;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => _RestoreConfirmDialog(fileName: file.name),
+      builder: (context) => _RestoreConfirmDialog(fileName: pickedName),
     );
     if (confirmed != true || !mounted) return;
 

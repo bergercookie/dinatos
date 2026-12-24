@@ -77,6 +77,12 @@ Future<void> showStartActivitySheet(BuildContext context, WidgetRef ref) async {
         }
       }
     case _StartChoice.scratch:
+      final mayStart = await confirmDiscardInProgress(
+        context,
+        ref,
+        message: 'Starting a new workout will discard the workout you are currently doing.',
+      );
+      if (mayStart != true || !context.mounted) return;
       ref.read(liveActivityProvider.notifier).start();
       context.go('/activities/live');
     case _StartChoice.routine:

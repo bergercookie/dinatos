@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import delete, func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -138,6 +139,18 @@ async def list_exercises(
     return list(result.scalars())
 
 
+async def _commit_or_name_taken(db: AsyncSession, name: str) -> None:
+    """Commit, turning the unique-name constraint into a 409 that names the
+    clash, rather than a bare server error the app can't explain."""
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"an exercise named '{name}' already exists"
+        ) from error
+
+
 @router.post("", response_model=ExerciseRead, status_code=status.HTTP_201_CREATED)
 async def create_exercise(payload: ExerciseCreate, db: AsyncSession = Depends(get_db)) -> Exercise:
     data = payload.model_dump()
@@ -150,7 +163,7 @@ async def create_exercise(payload: ExerciseCreate, db: AsyncSession = Depends(ge
         **data, is_custom=True, muscles=_muscle_rows(primary_muscles, secondary_muscles)
     )
     db.add(exercise)
-    await db.commit()
+    await _commit_or_name_taken(db, exercise.name)
     await _refresh_with_muscles(db, exercise)
     return exercise
 
@@ -344,7 +357,7 @@ async def update_exercise(
         await db.execute(delete(ExerciseMuscle).where(ExerciseMuscle.exercise_id == exercise.id))
         await db.flush()
         exercise.muscles = rows
-    await db.commit()
+    await _commit_or_name_taken(db, exercise.name)
     await _refresh_with_muscles(db, exercise)
     return exercise
 

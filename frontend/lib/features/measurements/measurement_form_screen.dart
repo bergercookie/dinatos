@@ -109,7 +109,25 @@ class _MeasurementFormScreenState extends ConsumerState<MeasurementFormScreen> {
     }
   }
 
-  double? _value(String field) => double.tryParse(_controllers[field]!.text);
+  /// Accepts a decimal comma as well as a point, since many locales write
+  /// "70,5" kg; anything else that isn't a number is null.
+  double? _parse(String text) => double.tryParse(text.trim().replaceAll(',', '.'));
+
+  double? _value(String field) => _parse(_controllers[field]!.text);
+
+  /// The first problem with what was typed, or null when it can be saved: each
+  /// filled-in field must be a number above zero, and at least one must be filled.
+  String? _problem() {
+    var anyFilled = false;
+    for (final field in _allFields) {
+      final text = _controllers[field.key]!.text.trim();
+      if (text.isEmpty) continue;
+      anyFilled = true;
+      final value = _parse(text);
+      if (value == null || value <= 0) return '${field.label} must be a number above zero.';
+    }
+    return anyFilled ? null : 'Enter at least one measurement.';
+  }
 
   @override
   void dispose() {
@@ -130,6 +148,11 @@ class _MeasurementFormScreenState extends ConsumerState<MeasurementFormScreen> {
   }
 
   Future<void> _submit() async {
+    final problem = _problem();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -149,6 +172,8 @@ class _MeasurementFormScreenState extends ConsumerState<MeasurementFormScreen> {
       if (mounted) context.pop();
     } on ApiException catch (error) {
       setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save the measurement. Please try again.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

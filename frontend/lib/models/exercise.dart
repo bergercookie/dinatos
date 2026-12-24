@@ -13,6 +13,7 @@ class Exercise {
     this.equipment,
     this.primaryMuscles = const [],
     this.secondaryMuscles = const [],
+    this.instructions,
   });
 
   factory Exercise.fromJson(Map<String, dynamic> json) => Exercise(
@@ -30,6 +31,7 @@ class Exercise {
     secondaryMuscles: (json['secondary_muscles'] as List<dynamic>? ?? const [])
         .map((muscle) => MuscleGroup.fromJson(muscle as String))
         .toList(),
+    instructions: json['instructions'] as String?,
   );
 
   final int? id;
@@ -54,6 +56,10 @@ class Exercise {
   final List<MuscleGroup> primaryMuscles;
   final List<MuscleGroup> secondaryMuscles;
 
+  /// Markdown steps the owner of a custom exercise wrote; null for a built-in
+  /// exercise or when none were written.
+  final String? instructions;
+
   /// The subset of fields the create/update endpoints accept -- `id` and
   /// `isCustom` are both server-assigned, never sent back.
   Map<String, dynamic> toJson() => {
@@ -65,5 +71,6 @@ class Exercise {
     'equipment': equipment?.toJson(),
     'primary_muscles': primaryMuscles.map((muscle) => muscle.toJson()).toList(),
     'secondary_muscles': secondaryMuscles.map((muscle) => muscle.toJson()).toList(),
+    'instructions': instructions,
   };
 }

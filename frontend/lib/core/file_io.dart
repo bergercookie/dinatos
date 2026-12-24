@@ -2,6 +2,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'api_exception.dart';
+
 /// A file's name and content, as picked by the user or downloaded from the
 /// backend -- the one shape the backup/export features pass around.
 class FileContent {
@@ -21,7 +23,13 @@ typedef FileSaver = Future<bool> Function(FileContent content);
 Future<FileContent?> _pickJsonFile() async {
   final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['json']);
   if (file == null) return null;
-  return FileContent(file.name, await file.readAsBytes());
+  try {
+    return FileContent(file.name, await file.readAsBytes());
+  } catch (_) {
+    // Reported as the same kind of failure as a rejected upload, so the caller's
+    // existing message handling shows it rather than the app going silent.
+    throw const ApiException('Could not read that file. Please try again.');
+  }
 }
 
 Future<bool> _saveFile(FileContent content) async {

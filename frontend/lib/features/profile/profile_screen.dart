@@ -37,6 +37,20 @@ Future<void> _editServerUrl(BuildContext context, WidgetRef ref) async {
     builder: (context) => _ServerUrlDialog(initialUrl: ref.read(serverUrlProvider)),
   );
   if (newUrl == null || newUrl.isEmpty || newUrl == ref.read(serverUrlProvider)) return;
+  // Checked before anything is logged out or saved: a typo such as
+  // "192.168.1.5:8000" or "https//x" would otherwise strand the person on a
+  // server that can't be reached.
+  final uri = Uri.tryParse(newUrl);
+  final valid =
+      uri != null && (uri.scheme == 'http' || uri.scheme == 'https') && uri.host.isNotEmpty;
+  if (!valid) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a full address, such as https://example.com')),
+      );
+    }
+    return;
+  }
   await ref.read(authNotifierProvider.notifier).logout();
   await ref.read(serverUrlStorageProvider).write(newUrl);
   ref.read(serverUrlProvider.notifier).state = newUrl;
@@ -368,6 +382,16 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                   },
                 ),
               ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xl),
+          // Signing out is available here on every layout; the navigation rail
+          // is the only other place, and phones don't show it.
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Log out'),
+              onTap: () => ref.read(authNotifierProvider.notifier).logout(),
             ),
           ),
           const SizedBox(height: AppSpacing.xl),

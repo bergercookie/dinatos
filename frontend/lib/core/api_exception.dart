@@ -22,10 +22,24 @@ class ApiException implements Exception {
         error.type == DioExceptionType.connectionTimeout) {
       return const ApiException('Could not reach the server.');
     }
-    return ApiException(
-      error.message ?? 'Unexpected error.',
-      statusCode: error.response?.statusCode,
-    );
+    // A self-signed or otherwise unverifiable certificate: say what to do, since
+    // Dio's own message here is empty.
+    if (error.type == DioExceptionType.badCertificate) {
+      return const ApiException(
+        "The server's certificate could not be verified. "
+        'If it is self-signed, turn on the self-signed certificates setting.',
+      );
+    }
+    final status = error.response?.statusCode;
+    // A proxy or server failure comes back as HTML or plain text, never a
+    // `detail`, so Dio's internal wording would reach the person as-is.
+    if (status != null && status >= 500) {
+      return ApiException(
+        'The server had a problem (HTTP $status). Try again later.',
+        statusCode: status,
+      );
+    }
+    return ApiException(error.message ?? 'Unexpected error.', statusCode: status);
   }
 
   final String message;

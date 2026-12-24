@@ -1,13 +1,20 @@
 from datetime import datetime
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from dinatos_backend.models.exercise import Equipment, MuscleGroup
 from dinatos_backend.models.routine import SetType
 
+# Surrounding whitespace is dropped and a blank name refused, so "   " can't
+# become an unnamed exercise.
+ExerciseName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
 
 class ExerciseBase(BaseModel):
-    name: str
+    name: ExerciseName
     tracks_weight: bool = True
     tracks_reps: bool = True
     tracks_distance: bool = False
@@ -25,7 +32,7 @@ class ExerciseCreate(ExerciseBase):
 
 
 class ExerciseUpdate(BaseModel):
-    name: str | None = None
+    name: ExerciseName | None = None
     tracks_weight: bool | None = None
     tracks_reps: bool | None = None
     tracks_distance: bool | None = None

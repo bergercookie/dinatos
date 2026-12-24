@@ -45,6 +45,15 @@ class _AuthRefreshNotifier extends ChangeNotifier {
   }
 }
 
+/// The in-app path a sign-in should return to, if [from] is one. Only plain
+/// in-app paths qualify: anything absolute or protocol-relative, and the
+/// sign-in screens themselves, fall back to the default.
+String? _safeReturnPath(String? from) {
+  if (from == null || !from.startsWith('/') || from.startsWith('//')) return null;
+  if (from.startsWith('/login') || from.startsWith('/register')) return null;
+  return from;
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final refresh = _AuthRefreshNotifier(ref);
   return GoRouter(
@@ -58,10 +67,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         return null;
       }
       if (authState is! AuthAuthenticated) {
-        return loggingIn ? null : '/login';
+        // Remember where they were headed, so a shortcut or bookmark survives
+        // the sign-in instead of landing on Activities.
+        if (loggingIn) return null;
+        return '/login?from=${Uri.encodeQueryComponent(state.uri.toString())}';
       }
       if (loggingIn) {
-        return '/activities';
+        return _safeReturnPath(state.uri.queryParameters['from']) ?? '/activities';
+      }
+      // Server administration is for administrators; the server enforces it too,
+      // this only keeps a member from landing on an error screen.
+      if (state.matchedLocation == '/profile/admin' && !authState.user.isAdmin) {
+        return '/profile';
       }
       return null;
     },

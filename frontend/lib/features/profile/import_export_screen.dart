@@ -41,11 +41,20 @@ class _ImportExportScreenState extends ConsumerState<ImportExportScreen> {
   }
 
   Future<void> _importData() async {
-    final file = await ref.read(jsonFilePickerProvider)();
+    FileContent? file;
+    try {
+      file = await ref.read(jsonFilePickerProvider)();
+    } on ApiException catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+      return;
+    }
     if (file == null || !mounted) return;
+    final pickedName = file.name;
     final mode = await showDialog<UserImportMode>(
       context: context,
-      builder: (context) => _ImportModeDialog(fileName: file.name),
+      builder: (context) => _ImportModeDialog(fileName: pickedName),
     );
     if (mode == null) return;
     try {

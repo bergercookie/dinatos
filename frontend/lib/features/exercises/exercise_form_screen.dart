@@ -28,6 +28,7 @@ class ExerciseFormScreen extends ConsumerStatefulWidget {
 class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _instructionsController = TextEditingController();
   bool _tracksWeight = true;
   bool _tracksReps = true;
   bool _tracksDistance = false;
@@ -50,6 +51,7 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
     if (_loadedInitialValues) return;
     _loadedInitialValues = true;
     _nameController.text = exercise.name;
+    _instructionsController.text = exercise.instructions ?? '';
     _tracksWeight = exercise.tracksWeight;
     _tracksReps = exercise.tracksReps;
     _tracksDistance = exercise.tracksDistance;
@@ -63,15 +65,23 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _instructionsController.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    // An exercise that tracks nothing has no fields to fill in when logging a
+    // set, so it's refused here rather than saved unusable.
+    if (!(_tracksWeight || _tracksReps || _tracksDistance || _tracksDuration)) {
+      setState(() => _error = 'Track at least one of weight, reps, distance or duration.');
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
     });
+    final instructions = _instructionsController.text.trim();
     final exercise = Exercise(
       name: _nameController.text.trim(),
       tracksWeight: _tracksWeight,
@@ -81,6 +91,7 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
       equipment: _equipment,
       primaryMuscles: _primaryMuscles.toList(),
       secondaryMuscles: _secondaryMuscles.toList(),
+      instructions: instructions.isEmpty ? null : instructions,
     );
     final repository = ref.read(exercisesRepositoryProvider);
     try {
@@ -94,6 +105,8 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
       if (mounted) context.pop();
     } on ApiException catch (error) {
       setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not save the exercise. Please try again.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -171,7 +184,8 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
             controller: _nameController,
             decoration: const InputDecoration(labelText: 'Name'),
             enabled: !readOnly,
-            validator: (value) => (value == null || value.isEmpty) ? 'Name is required' : null,
+            validator: (value) =>
+                (value == null || value.trim().isEmpty) ? 'Name is required' : null,
           ),
           const SizedBox(height: 16),
           Text('Tracks', style: Theme.of(context).textTheme.titleMedium),
@@ -198,6 +212,19 @@ class _ExerciseFormScreenState extends ConsumerState<ExerciseFormScreen> {
             onChanged: readOnly
                 ? null
                 : (value) => setState(() => _tracksDuration = value ?? false),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
+            controller: _instructionsController,
+            decoration: const InputDecoration(
+              labelText: 'Instructions (optional)',
+              hintText: 'How to do it, e.g. numbered steps. Markdown works.',
+              alignLabelWithHint: true,
+            ),
+            enabled: !readOnly,
+            minLines: 3,
+            maxLines: 10,
+            maxLength: 20000,
           ),
           const SizedBox(height: 16),
           DropdownButtonFormField<Equipment?>(

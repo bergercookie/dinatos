@@ -73,8 +73,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       if (state is AuthUnknown) {
         state = AuthAuthenticated(token: token, user: User.fromJson(response.data!));
       }
-    } on DioException {
-      await _tokenStorage.clear();
+    } on DioException catch (error) {
+      // Only a rejected token is thrown away. Any other failure (no network, a
+      // certificate problem, the server being down) keeps it, so the person
+      // isn't made to type their password again for a temporary fault.
+      if (error.response?.statusCode == 401) await _tokenStorage.clear();
       if (state is AuthUnknown) state = const AuthUnauthenticated();
     }
   }
@@ -100,7 +103,14 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
     // Registering doesn't itself return a token -- log in right after with
     // the same credentials, same as a person would from the login screen.
-    await login(email, password);
+    try {
+      await login(email, password);
+    } on ApiException {
+      // The account exists; only the automatic sign-in failed. Say so, rather
+      // than reporting a failed sign-up the person would then retry into a
+      // "already registered" error.
+      throw const ApiException('Account created. Log in to continue.');
+    }
   }
 
   Future<void> _completeLogin(String token) async {

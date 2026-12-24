@@ -36,17 +36,27 @@ class _HevyImportScreenState extends ConsumerState<HevyImportScreen> {
   }) async {
     final file = await FilePicker.pickFile(type: FileType.custom, allowedExtensions: ['csv']);
     if (file == null) return;
-    final bytes = await file.readAsBytes();
 
     setBusy(true);
     try {
-      await _upload(isWorkouts: isWorkouts, bytes: bytes, filename: file.name, force: false);
-    } on HevyImportAlreadyDoneException catch (error) {
-      if (await _confirmForceReimport(error) == true) {
-        await _upload(isWorkouts: isWorkouts, bytes: bytes, filename: file.name, force: true);
+      final bytes = await file.readAsBytes();
+      final filename = file.name;
+      // The forced retry is a separate call, not nested in the catch below: an
+      // error from it has to reach the same message handling as any other.
+      var force = false;
+      try {
+        await _upload(isWorkouts: isWorkouts, bytes: bytes, filename: filename, force: false);
+      } on HevyImportAlreadyDoneException catch (error) {
+        if (await _confirmForceReimport(error) != true) return;
+        force = true;
+      }
+      if (force) {
+        await _upload(isWorkouts: isWorkouts, bytes: bytes, filename: filename, force: true);
       }
     } on ApiException catch (error) {
       _showMessage(error.message);
+    } catch (_) {
+      _showMessage('Could not read that file. Please try again.');
     } finally {
       setBusy(false);
     }
