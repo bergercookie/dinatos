@@ -355,6 +355,7 @@ async def test_get_exercise_tutorial(client: AsyncClient) -> None:
         "equipment": "barbell",
         "primary_muscles": ["quadriceps"],
         "secondary_muscles": ["glutes"],
+        "instructions_markdown": None,
     }
 
 
@@ -594,3 +595,56 @@ async def test_only_completed_sets_count_for_records_and_history(client: AsyncCl
     )
     history = (await client.get(f"/exercises/{exercise_id}/history")).json()
     assert [entry["activity_title"] for entry in history] == ["Session"]
+
+
+async def test_custom_exercise_keeps_its_own_markdown_instructions(client: AsyncClient) -> None:
+    steps = "1. Set the **pins** at chest height.\n2. Press out, *slowly*."
+    created = await client.post(
+        "/exercises",
+        json={
+            "name": "Pin Press",
+            "primary_muscles": ["chest"],
+            "instructions": steps,
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["instructions"] == steps
+    exercise_id = created.json()["id"]
+
+    response = await client.patch(f"/exercises/{exercise_id}", json={"instructions": None})
+    assert response.status_code == 200
+    assert response.json()["instructions"] is None
+
+
+async def test_custom_instructions_replace_the_provider_steps(client: AsyncClient) -> None:
+    steps = "## Setup\n\n- Pins at chest height."
+    created = await client.post(
+        "/exercises",
+        json={"name": "Pin Press", "primary_muscles": ["chest"], "instructions": steps},
+    )
+    exercise_id = created.json()["id"]
+    # The provider would fail if it were asked at all: a custom exercise's own
+    # steps must be answered without consulting it.
+    app.dependency_overrides[get_tutorial_provider_for_user] = lambda: _FakeProvider(
+        error=RuntimeError("must not be called")
+    )
+
+    response = await client.get(f"/exercises/{exercise_id}/tutorial")
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "source": "custom",
+        "gif_urls": [],
+        "instructions": [],
+        "equipment": None,
+        "primary_muscles": ["chest"],
+        "secondary_muscles": [],
+        "instructions_markdown": steps,
+    }
+
+
+async def test_instructions_are_capped_in_length(client: AsyncClient) -> None:
+    response = await client.post(
+        "/exercises", json={"name": "Long One", "instructions": "x" * 20001}
+    )
+    assert response.status_code == 422

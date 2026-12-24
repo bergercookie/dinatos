@@ -158,6 +158,43 @@ void main() {
     expect(find.textContaining('Sit up.'), findsOneWidget);
   });
 
+  testWidgets('a custom exercise shows its own Markdown steps instead of the provider\'s', (
+    tester,
+  ) async {
+    final dio = MockDio();
+    when(() => dio.get<Map<String, dynamic>>('/exercises/1'))
+        .thenAnswer((_) async => _exerciseResponse(1, 'Pin Press'));
+    when(() => dio.get<Map<String, dynamic>>('/exercises/1/tutorial')).thenAnswer(
+      (_) async => Response(
+        requestOptions: RequestOptions(path: '/exercises/1/tutorial'),
+        statusCode: 200,
+        data: {
+          'source': 'custom',
+          'gif_urls': <String>[],
+          'instructions': <String>[],
+          'equipment': null,
+          'primary_muscles': ['chest'],
+          'secondary_muscles': <String>[],
+          'instructions_markdown': 'Set the **pins** at chest height.',
+        },
+      ),
+    );
+    final container = ProviderContainer(overrides: [dioProvider.overrideWithValue(dio)]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ExerciseTutorialScreen(exerciseId: 1)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Rendered, not shown as raw Markdown source.
+    expect(find.textContaining('Set the'), findsOneWidget);
+    expect(find.textContaining('**pins**'), findsNothing);
+  });
+
   Future<void> pumpTwoFrameTutorial(WidgetTester tester, {bool reduceMotion = false}) async {
     final dio = MockDio();
     when(() => dio.get<Map<String, dynamic>>('/exercises/1'))

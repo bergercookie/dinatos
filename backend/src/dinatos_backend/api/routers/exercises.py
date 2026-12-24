@@ -25,7 +25,7 @@ from dinatos_backend.schemas.exercise import (
     ExerciseUpdate,
 )
 from dinatos_backend.services import exercise_search
-from dinatos_backend.services.tutorials import ExerciseTutorial, TutorialProvider
+from dinatos_backend.services.tutorials import TutorialProvider
 from dinatos_backend.services.tutorials.workoutx import GIF_ID_RE, WorkoutXProvider
 
 router = APIRouter(
@@ -165,13 +165,28 @@ async def get_exercise_tutorial(
     exercise_id: int,
     db: AsyncSession = Depends(get_db),
     provider: TutorialProvider = Depends(get_tutorial_provider_for_user),
-) -> ExerciseTutorial:
+) -> ExerciseTutorialRead:
     """A GIF plus instructions/muscles/equipment for this exercise, from
     whichever provider is active (see `services.tutorials`) -- looked up
     by name, since that's the only thing this catalog and either provider
     agree on.
+
+    A custom exercise that carries its own instructions (written by whoever
+    added it, e.g. through the MCP) is answered from the catalog row alone:
+    the provider has no reliable entry for a movement the shipped catalog
+    never had, and the owner's steps are the point of having written them.
     """
     exercise = await _get_or_404(db, exercise_id)
+    if exercise.instructions:
+        return ExerciseTutorialRead(
+            source="custom",
+            gif_urls=[],
+            instructions=[],
+            equipment=exercise.equipment.value if exercise.equipment else None,
+            primary_muscles=[muscle.value for muscle in exercise.primary_muscles],
+            secondary_muscles=[muscle.value for muscle in exercise.secondary_muscles],
+            instructions_markdown=exercise.instructions,
+        )
     try:
         tutorial = await provider.get_tutorial(exercise.name)
     except Exception as error:
@@ -195,7 +210,7 @@ async def get_exercise_tutorial(
         ) from error
     if tutorial is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "no tutorial available for this exercise")
-    return tutorial
+    return ExerciseTutorialRead.model_validate(tutorial)
 
 
 @router.get("/media/workoutx/{gif_id}.gif")

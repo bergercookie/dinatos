@@ -57,6 +57,7 @@ dependencies:
   # Opening the API docs / ReDoc in a new browser tab.
   url_launcher: ^6.3.2
   wakelock_plus: ^1.8.2
+  flutter_markdown_plus: ^1.1.0
 
 dev_dependencies:
   flutter_test:

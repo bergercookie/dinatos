@@ -10,6 +10,7 @@ class ExerciseTutorial {
     this.equipment,
     required this.primaryMuscles,
     required this.secondaryMuscles,
+    this.instructionsMarkdown,
   });
 
   factory ExerciseTutorial.fromJson(Map<String, dynamic> json) => ExerciseTutorial(
@@ -19,6 +20,7 @@ class ExerciseTutorial {
     equipment: json['equipment'] as String?,
     primaryMuscles: (json['primary_muscles'] as List<dynamic>).cast<String>(),
     secondaryMuscles: (json['secondary_muscles'] as List<dynamic>).cast<String>(),
+    instructionsMarkdown: json['instructions_markdown'] as String?,
   );
 
   final String source;
@@ -27,4 +29,8 @@ class ExerciseTutorial {
   final String? equipment;
   final List<String> primaryMuscles;
   final List<String> secondaryMuscles;
+
+  /// The owner's own steps, in Markdown, for a custom exercise. When set, they
+  /// are shown instead of [instructions].
+  final String? instructionsMarkdown;
 }

@@ -100,10 +100,16 @@ def build_mcp_server() -> FastMCP:
         tracks_reps: bool = True,
         tracks_distance: bool = False,
         tracks_duration: bool = False,
+        instructions: str | None = None,
     ) -> dict[str, Any]:
         """Add a new exercise to the shared catalog. The tracks_* flags say
         which fields are relevant when logging a set of it (e.g. a run tracks
         distance and duration, not weight and reps).
+
+        `instructions` is optional Markdown describing how to perform the
+        exercise (numbered steps, cues, bold for key points). Use it for an
+        exercise the outside tutorial library doesn't cover; it is shown in
+        place of the library's steps for this exercise.
         """
         result: dict[str, Any] = await _api(
             "POST",
@@ -114,6 +120,7 @@ def build_mcp_server() -> FastMCP:
                 "tracks_reps": tracks_reps,
                 "tracks_distance": tracks_distance,
                 "tracks_duration": tracks_duration,
+                "instructions": instructions,
             },
         )
         return result

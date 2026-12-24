@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import enum
 
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Enum, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from dinatos_backend.models.base import Base, TimestampMixin
@@ -95,6 +95,10 @@ class Exercise(Base, TimestampMixin):
     tracks_duration: Mapped[bool] = mapped_column(default=False)
     is_custom: Mapped[bool] = mapped_column(default=True)
     equipment: Mapped[Equipment | None] = mapped_column(Enum(Equipment), default=None)
+    # Markdown steps written by the owner of a custom exercise. When set they
+    # replace the outside tutorial provider's steps for it (see the tutorial
+    # endpoint). Never set on the shipped catalog, where it stays NULL.
+    instructions: Mapped[str | None] = mapped_column(Text, default=None)
 
     muscles: Mapped[list[ExerciseMuscle]] = relationship(
         back_populates="exercise",

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -149,7 +150,13 @@ class _TutorialView extends StatelessWidget {
           _Section(label: 'Primary muscles', body: tutorial.primaryMuscles.join(', ')),
         if (tutorial.secondaryMuscles.isNotEmpty)
           _Section(label: 'Secondary muscles', body: tutorial.secondaryMuscles.join(', ')),
-        if (tutorial.instructions.isNotEmpty) ...[
+        if (tutorial.instructionsMarkdown != null) ...[
+          Text('Instructions', style: textTheme.titleMedium),
+          const SizedBox(height: 8),
+          // Raw HTML in the Markdown is not rendered, and tapping a link does
+          // not open it: the steps come from whoever added the exercise.
+          MarkdownBody(data: tutorial.instructionsMarkdown!, selectable: true),
+        ] else if (tutorial.instructions.isNotEmpty) ...[
           Text('Instructions', style: textTheme.titleMedium),
           const SizedBox(height: 8),
           for (final (index, step) in tutorial.instructions.indexed)

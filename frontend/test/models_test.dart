@@ -112,6 +112,29 @@ void main() {
       expect(tutorial.equipment, isNull);
       expect(tutorial.gifUrls, isEmpty);
     });
+
+    test('an owner-written instructions_markdown is read; absent means null', () {
+      final custom = ExerciseTutorial.fromJson({
+        'source': 'custom',
+        'gif_urls': <String>[],
+        'instructions': <String>[],
+        'equipment': null,
+        'primary_muscles': ['chest'],
+        'secondary_muscles': <String>[],
+        'instructions_markdown': '1. Set the **pins**.',
+      });
+      final provided = ExerciseTutorial.fromJson({
+        'source': 'workoutx',
+        'gif_urls': <String>[],
+        'instructions': ['Get set.'],
+        'equipment': null,
+        'primary_muscles': <String>[],
+        'secondary_muscles': <String>[],
+      });
+
+      expect(custom.instructionsMarkdown, '1. Set the **pins**.');
+      expect(provided.instructionsMarkdown, isNull);
+    });
   });
 
   group('Exercise', () {

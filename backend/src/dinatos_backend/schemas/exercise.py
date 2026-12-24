@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from dinatos_backend.models.exercise import Equipment, MuscleGroup
 from dinatos_backend.models.routine import SetType
@@ -15,6 +15,9 @@ class ExerciseBase(BaseModel):
     equipment: Equipment | None = None
     primary_muscles: list[MuscleGroup] = []
     secondary_muscles: list[MuscleGroup] = []
+    # Markdown steps for how to do the exercise. Only custom exercises can carry
+    # their own; for those they replace the tutorial provider's steps.
+    instructions: str | None = Field(default=None, max_length=20000)
 
 
 class ExerciseCreate(ExerciseBase):
@@ -30,6 +33,7 @@ class ExerciseUpdate(BaseModel):
     equipment: Equipment | None = None
     primary_muscles: list[MuscleGroup] | None = None
     secondary_muscles: list[MuscleGroup] | None = None
+    instructions: str | None = Field(default=None, max_length=20000)
 
 
 class ExerciseRead(ExerciseBase):
@@ -95,3 +99,6 @@ class ExerciseTutorialRead(BaseModel):
     equipment: str | None
     primary_muscles: list[str]
     secondary_muscles: list[str]
+    # Set only for a custom exercise with its own steps; then it is shown in
+    # place of `instructions`, which is empty for those.
+    instructions_markdown: str | None = None
