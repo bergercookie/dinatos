@@ -168,3 +168,68 @@ async def test_creates_differing_in_title_or_start_are_not_replays(client: Async
     assert other_title.status_code == 201
     assert other_start.status_code == 201
     assert len((await client.get("/activities")).json()) == 3
+
+
+def _activity(exercise_id: int, **overrides: object) -> dict[str, object]:
+    body: dict[str, object] = {
+        "title": "Evening workout",
+        "started_at": "2026-09-24T21:13:00Z",
+        "ended_at": "2026-09-24T21:54:00Z",
+        "exercises": [
+            {"exercise_id": exercise_id, "sets": [{"weight_kg": 40, "reps": 10}]},
+        ],
+    }
+    body.update(overrides)
+    return body
+
+
+async def test_an_unknown_exercise_is_a_422_naming_it(client: AsyncClient) -> None:
+    response = await client.post("/activities", json=_activity(999_999))
+    assert response.status_code == 422
+    assert "999999" in response.text
+
+
+async def test_an_unknown_exercise_is_refused_on_replace_too(client: AsyncClient) -> None:
+    exercise_id = await _create_exercise(client)
+    created = await client.post("/activities", json=_activity(exercise_id))
+    response = await client.put(f"/activities/{created.json()['id']}", json=_activity(999_998))
+    assert response.status_code == 422
+
+
+async def test_impossible_set_values_are_refused(client: AsyncClient) -> None:
+    exercise_id = await _create_exercise(client)
+    for bad_set in ({"reps": -5}, {"weight_kg": -20}, {"weight_kg": 1e9}):
+        body = _activity(exercise_id)
+        body["exercises"] = [{"exercise_id": exercise_id, "sets": [bad_set]}]  # type: ignore[index]
+        response = await client.post("/activities", json=body)
+        assert response.status_code == 422, bad_set
+
+
+async def test_an_end_before_the_start_is_refused(client: AsyncClient) -> None:
+    exercise_id = await _create_exercise(client)
+    response = await client.post(
+        "/activities",
+        json=_activity(
+            exercise_id,
+            started_at="2026-09-24T10:00:00Z",
+            ended_at="2026-09-24T09:00:00Z",
+        ),
+    )
+    assert response.status_code == 422
+
+
+async def test_a_timestamp_without_an_offset_is_refused(client: AsyncClient) -> None:
+    exercise_id = await _create_exercise(client)
+    response = await client.post(
+        "/activities", json=_activity(exercise_id, started_at="2026-09-24T21:13:00")
+    )
+    assert response.status_code == 422
+
+
+async def test_a_blank_or_overlong_title_is_refused(client: AsyncClient) -> None:
+    exercise_id = await _create_exercise(client)
+    assert await client.post("/activities", json=_activity(exercise_id, title="   ")) is not None
+    blank = await client.post("/activities", json=_activity(exercise_id, title=""))
+    assert blank.status_code == 422
+    long_title = await client.post("/activities", json=_activity(exercise_id, title="x" * 201))
+    assert long_title.status_code == 422

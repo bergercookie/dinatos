@@ -31,9 +31,11 @@ class PlannedWorkoutTile extends StatelessWidget {
         ? DateFormat.MMMEd().add_Hm().format(plan.scheduledAt)
         : DateFormat.Hm().format(plan.scheduledAt);
     return AppListCard(
-      leading: const AppIconAvatar(icon: Icons.event_rounded),
+      leading: AppIconAvatar(
+        icon: plan.isCompleted ? Icons.check_circle_rounded : Icons.event_rounded,
+      ),
       title: plan.title,
-      subtitle: Text('$when · ${plan.durationMinutes} min'),
+      subtitle: Text('$when · ${plan.durationMinutes} min${plan.isCompleted ? ' · Done' : ''}'),
       trailing: onStart == null
           ? const Icon(Icons.chevron_right_rounded)
           : IconButton.filledTonal(

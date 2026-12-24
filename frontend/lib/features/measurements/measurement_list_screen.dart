@@ -41,6 +41,9 @@ class MeasurementListScreen extends ConsumerWidget {
                   onAction: () => context.go('/measurements/new'),
                 );
               }
+              // The server lists oldest first; the latest weigh-in belongs at the
+              // top, as in the other lists.
+              final newestFirst = data.reversed.toList();
               return ListView.separated(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.lg,
@@ -48,10 +51,10 @@ class MeasurementListScreen extends ConsumerWidget {
                   AppSpacing.lg,
                   AppSpacing.xxl,
                 ),
-                itemCount: data.length,
+                itemCount: newestFirst.length,
                 separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (context, index) {
-                  final measurement = data[index];
+                  final measurement = newestFirst[index];
                   final subtitleParts = <String>[
                     if (measurement.weightKg != null) '${measurement.weightKg} kg',
                     if (measurement.fatPercent != null) '${measurement.fatPercent}% fat',

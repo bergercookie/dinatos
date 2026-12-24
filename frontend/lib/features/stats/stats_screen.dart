@@ -277,6 +277,30 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+/// Shown in place of a section that needs exercise names or muscles when the
+/// catalog failed to load, so an error is not mistaken for "no data".
+class _CatalogFailed extends ConsumerWidget {
+  const _CatalogFailed();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Could not load exercise details.',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          ),
+        ),
+        TextButton(
+          onPressed: () => ref.invalidate(fullCatalogProvider),
+          child: const Text('Retry'),
+        ),
+      ],
+    );
+  }
+}
+
 class _MuscleSection extends StatelessWidget {
   const _MuscleSection({required this.stats, required this.catalog});
 
@@ -286,6 +310,7 @@ class _MuscleSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (catalog.isLoading) return const Center(child: CircularProgressIndicator());
+    if (catalog.hasError) return const _CatalogFailed();
     final sorted = stats.muscleSets.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
     if (sorted.isEmpty) return const Text('No muscle data for the exercises logged.');
     final total = sorted.fold<double>(0, (sum, e) => sum + e.value);
@@ -316,6 +341,7 @@ class _LiftsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (catalog.isLoading) return const Center(child: CircularProgressIndicator());
+    if (catalog.hasError) return const _CatalogFailed();
     if (stats.topLifts.isEmpty) return const Text('Log some weighted sets to see your best lifts.');
     return HorizontalBarList(
       rows: [

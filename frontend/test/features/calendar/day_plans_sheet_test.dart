@@ -46,7 +46,7 @@ void main() {
   testWidgets('a past day with nothing logged says so', (tester) async {
     await _open(tester, yesterday, const []);
 
-    expect(find.text('No activities were completed on this day.'), findsOneWidget);
+    expect(find.text('Nothing was logged or planned on this day.'), findsOneWidget);
   });
 
   testWidgets('today lists the activities completed so far, and still offers to schedule', (

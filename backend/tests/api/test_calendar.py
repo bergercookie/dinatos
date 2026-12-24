@@ -101,3 +101,29 @@ def test_long_lines_fold_at_75_octets_without_splitting_characters() -> None:
     assert "SUMMARY:" + "é" * 100 in unfolded
     assert "DESCRIPTION:Done." in unfolded
     assert "VALARM" not in text
+
+
+def test_a_plan_already_done_gets_no_alarm() -> None:
+    done = PlannedWorkout(
+        id=3,
+        owner_id=1,
+        title="Legs",
+        scheduled_at=datetime(2030, 1, 1, tzinfo=UTC),
+        updated_at=datetime(2030, 1, 1, tzinfo=UTC),
+        duration_minutes=60,
+        reminder_minutes=30,
+        completed_activity_id=9,
+    )
+    pending = PlannedWorkout(
+        id=4,
+        owner_id=1,
+        title="Push",
+        scheduled_at=datetime(2030, 1, 2, tzinfo=UTC),
+        updated_at=datetime(2030, 1, 2, tzinfo=UTC),
+        duration_minutes=60,
+        reminder_minutes=30,
+        completed_activity_id=None,
+    )
+    text = build_ics([done, pending])
+    assert text.count("BEGIN:VALARM") == 1
+    assert "UID:planned-4@dinatos" in text

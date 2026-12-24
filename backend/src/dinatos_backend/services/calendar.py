@@ -109,7 +109,9 @@ def build_ics(workouts: list[PlannedWorkout], *, calendar_name: str = "Dinatos w
             lines.append(f"DESCRIPTION:{_escape(description)}")
         lines.append("STATUS:CONFIRMED")
         lines.append("TRANSP:OPAQUE")
-        if workout.reminder_minutes is not None:
+        # A plan already done gets no alarm, matching the in-app reminders: a
+        # subscribed app would otherwise keep nagging about a finished workout.
+        if workout.reminder_minutes is not None and workout.completed_activity_id is None:
             lines += [
                 "BEGIN:VALARM",
                 "ACTION:DISPLAY",

@@ -128,6 +128,25 @@ class _PlannedWorkoutFormState extends ConsumerState<_PlannedWorkoutForm> {
       setState(() => _error = 'Give it a title, or pick a routine.');
       return;
     }
+    // A time already gone is saved as a plan that is past due: it gets no
+    // reminder and drops off Upcoming. That may be intended (logging a past
+    // workout), so ask rather than refuse.
+    if (_scheduledAt.isBefore(DateTime.now())) {
+      final proceed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('This time has already passed'),
+          content: const Text(
+            'It will not get a reminder, and it will not show as upcoming. Save anyway?',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Back')),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          ],
+        ),
+      );
+      if (proceed != true || !mounted) return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
@@ -225,7 +244,15 @@ class _PlannedWorkoutFormState extends ConsumerState<_PlannedWorkoutForm> {
             ],
             routines.when(
               loading: () => const LinearProgressIndicator(),
-              error: (_, _) => const Text('Could not load your routines.'),
+              error: (_, _) => Row(
+                children: [
+                  const Expanded(child: Text('Could not load your routines.')),
+                  TextButton(
+                    onPressed: () => ref.invalidate(routineListProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
               data: (data) => DropdownButtonFormField<int?>(
                 initialValue: data.any((r) => r.id == _routineId) ? _routineId : null,
                 decoration: const InputDecoration(labelText: 'Routine'),

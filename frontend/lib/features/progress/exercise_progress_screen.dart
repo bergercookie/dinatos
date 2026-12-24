@@ -150,20 +150,27 @@ class _ExerciseProgressScreenState extends ConsumerState<ExerciseProgressScreen>
         const SizedBox(height: AppSpacing.md),
         Text(metric.title, style: Theme.of(context).textTheme.titleMedium),
         const SizedBox(height: AppSpacing.sm),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: LineChart(
-              values: [for (final p in points) p.value],
-              formatValue: metric.format,
-              startLabel: dateFormat.format(points.first.stats.date.toLocal()),
-              endLabel: dateFormat.format(points.last.stats.date.toLocal()),
-              semanticsLabel:
-                  '${metric.title} over ${points.length} sessions, from '
-                  '${metric.format(points.first.value)} to ${metric.format(points.last.value)}',
+        if (points.isEmpty)
+          // A duration or distance exercise has no reps or weight to chart.
+          Text(
+            'Nothing to chart yet: this exercise is logged by time or distance.',
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          )
+        else
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: LineChart(
+                values: [for (final p in points) p.value],
+                formatValue: metric.format,
+                startLabel: dateFormat.format(points.first.stats.date.toLocal()),
+                endLabel: dateFormat.format(points.last.stats.date.toLocal()),
+                semanticsLabel:
+                    '${metric.title} over ${points.length} sessions, from '
+                    '${metric.format(points.first.value)} to ${metric.format(points.last.value)}',
+              ),
             ),
           ),
-        ),
         const SizedBox(height: AppSpacing.lg),
         if (records != null && !records.isEmpty) ...[
           Text('Records', style: Theme.of(context).textTheme.titleMedium),

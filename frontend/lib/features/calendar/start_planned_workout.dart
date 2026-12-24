@@ -14,7 +14,21 @@ import 'planned_workouts_repository.dart';
 /// when it has one, empty otherwise -- and tied to the plan, so saving the
 /// workout marks the plan done. Like any other start, it never silently
 /// discards a workout already under way.
+/// Plans whose start is already under way. A second tap while the routine is
+/// still loading would otherwise ask to discard the workout just started.
+final _starting = <Object>{};
+
 Future<void> startPlannedWorkout(BuildContext context, WidgetRef ref, PlannedWorkout plan) async {
+  final key = plan.id ?? plan;
+  if (!_starting.add(key)) return;
+  try {
+    await _startPlannedWorkout(context, ref, plan);
+  } finally {
+    _starting.remove(key);
+  }
+}
+
+Future<void> _startPlannedWorkout(BuildContext context, WidgetRef ref, PlannedWorkout plan) async {
   final routineId = plan.routineId;
   if (routineId != null) {
     final routine = await ref.read(routinesRepositoryProvider).get(routineId);
@@ -28,12 +42,14 @@ Future<void> startPlannedWorkout(BuildContext context, WidgetRef ref, PlannedWor
     );
     return;
   }
-  final session = ref.read(liveActivityProvider);
-  if (session != null && session.endedAt == null) {
-    // Nothing to pre-fill, so the safe thing is to carry on with the current one.
-    context.go('/activities/live');
-    return;
-  }
+  // Same rule as the routine path: a workout already under way is only
+  // replaced on the person's say-so, and the plan is linked to the new one.
+  final mayStart = await confirmDiscardInProgress(
+    context,
+    ref,
+    message: 'Starting "${plan.title}" will discard the workout you are currently doing.',
+  );
+  if (mayStart != true || !context.mounted) return;
   ref.read(liveActivityProvider.notifier).start(plannedWorkoutId: plan.id, title: plan.title);
   context.go('/activities/live');
 }
@@ -65,6 +81,9 @@ class _StartPlannedWorkoutScreenState extends ConsumerState<StartPlannedWorkoutS
       final plan = await ref.read(plannedWorkoutsRepositoryProvider).get(widget.plannedId);
       if (!mounted) return;
       if (plan.isCompleted) {
+        // Say why, rather than jumping to the list with no explanation.
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('That workout is already done.')));
         context.go('/activities');
         return;
       }

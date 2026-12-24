@@ -46,11 +46,11 @@ Future<void> showDayPlansSheet(
           children: [
             Text(DateFormat.yMMMEd().format(day), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: AppSpacing.sm),
-            if (isPast ? done.isEmpty : (plans.isEmpty && done.isEmpty))
+            if (plans.isEmpty && done.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                 child: Text(
-                  isPast ? 'No activities were completed on this day.' : 'Nothing planned yet.',
+                  isPast ? 'Nothing was logged or planned on this day.' : 'Nothing planned yet.',
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
@@ -73,30 +73,31 @@ Future<void> showDayPlansSheet(
                     },
                   ),
                 ),
-            if (!isPast)
-              for (final plan in plans)
-                PlannedWorkoutTile(
-                  plan: plan,
-                  showDate: false,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    context.go('/activities/plan/${plan.id}');
-                  },
-                  onStart: isToday && !plan.isCompleted
-                      ? () async {
-                          Navigator.of(sheetContext).pop();
-                          try {
-                            await startPlannedWorkout(context, ref, plan);
-                          } on ApiException catch (error) {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Could not start it: ${error.message}')),
-                              );
-                            }
+            // A past plan is still listed, so it can be opened and removed rather
+            // than left in the calendar feed with no way to reach it in the app.
+            for (final plan in plans)
+              PlannedWorkoutTile(
+                plan: plan,
+                showDate: false,
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  context.go('/activities/plan/${plan.id}');
+                },
+                onStart: isToday && !plan.isCompleted
+                    ? () async {
+                        Navigator.of(sheetContext).pop();
+                        try {
+                          await startPlannedWorkout(context, ref, plan);
+                        } on ApiException catch (error) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Could not start it: ${error.message}')),
+                            );
                           }
                         }
-                      : null,
-                ),
+                      }
+                    : null,
+              ),
             if (!isPast) ...[
               const SizedBox(height: AppSpacing.sm),
               FilledButton.icon(

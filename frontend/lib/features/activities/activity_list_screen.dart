@@ -27,7 +27,8 @@ class ActivityListScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activities = ref.watch(activityListProvider);
     // A failed or pending fetch just means no plans are shown: never worth blocking Home on.
-    final plans = ref.watch(plannedWorkoutListProvider).valueOrNull ?? const [];
+    final plansAsync = ref.watch(plannedWorkoutListProvider);
+    final plans = plansAsync.valueOrNull ?? const [];
     final dateFormat = DateFormat.yMMMd().add_Hm();
     final liveSession = ref.watch(liveActivityProvider);
     final hasLiveWorkout = liveSession != null && liveSession.endedAt == null;
@@ -90,7 +91,7 @@ class ActivityListScreen extends ConsumerWidget {
                         AppSpacing.lg,
                         0,
                       ),
-                      child: UpcomingWorkoutsCard(plans: plans),
+                      child: UpcomingWorkoutsCard(plans: plans, loadFailed: plansAsync.hasError),
                     ),
                     Expanded(
                       child: EmptyState(
@@ -122,7 +123,9 @@ class ActivityListScreen extends ConsumerWidget {
                       onOpenStats: () => context.go('/activities/stats'),
                     );
                   }
-                  if (index == 1) return UpcomingWorkoutsCard(plans: plans);
+                  if (index == 1) {
+                    return UpcomingWorkoutsCard(plans: plans, loadFailed: plansAsync.hasError);
+                  }
                   if (index == 2) {
                     return TrainingCalendarCard(
                       activities: data,

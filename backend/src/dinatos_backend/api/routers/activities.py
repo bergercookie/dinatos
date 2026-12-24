@@ -8,6 +8,7 @@ from sqlalchemy.orm import selectinload
 from dinatos_backend.api.deps import get_current_user
 from dinatos_backend.db import get_db
 from dinatos_backend.models.activity import Activity, ActivityExercise, ActivitySet
+from dinatos_backend.models.exercise import Exercise
 from dinatos_backend.models.planned_workout import PlannedWorkout
 from dinatos_backend.models.routine import Routine
 from dinatos_backend.models.user import User
@@ -59,6 +60,21 @@ async def _check_routine_ownership(db: AsyncSession, owner_id: int, routine_id: 
         raise HTTPException(status.HTTP_404_NOT_FOUND, "routine not found")
 
 
+async def _check_exercises_exist(db: AsyncSession, payload: ActivityCreate) -> None:
+    """Refuses an activity that names an exercise the catalog doesn't have,
+    with a 422 naming the ids, instead of a foreign-key failure at commit."""
+    wanted = {item.exercise_id for item in payload.exercises}
+    if not wanted:
+        return
+    found = set(await db.scalars(select(Exercise.id).where(Exercise.id.in_(wanted))))
+    missing = sorted(wanted - found)
+    if missing:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            f"unknown exercise id(s): {', '.join(str(i) for i in missing)}",
+        )
+
+
 async def _complete_planned_workout(
     db: AsyncSession, owner_id: int, planned_id: int | None, activity_id: int
 ) -> None:
@@ -75,7 +91,6 @@ async def _complete_planned_workout(
     )
     if planned is not None and planned.completed_activity_id is None:
         planned.completed_activity_id = activity_id
-        await db.commit()
 
 
 @router.get("", response_model=list[ActivityRead])
@@ -117,6 +132,7 @@ async def create_activity(
     genuinely different workouts never collide on it.
     """
     await _check_routine_ownership(db, user.id, payload.routine_id)
+    await _check_exercises_exist(db, payload)
     existing = await db.execute(
         select(Activity.id).where(
             Activity.owner_id == user.id,
@@ -131,6 +147,7 @@ async def create_activity(
     if replayed_id is not None:
         response.status_code = status.HTTP_200_OK
         await _complete_planned_workout(db, user.id, payload.planned_workout_id, replayed_id)
+        await db.commit()
         return await _get_or_404(db, user.id, replayed_id)
     activity = Activity(
         owner_id=user.id,
@@ -142,8 +159,11 @@ async def create_activity(
         exercises=_build_exercises(payload),
     )
     db.add(activity)
-    await db.commit()
+    # One transaction: the activity and the planned workout it completes are
+    # saved together or not at all, so a failure can't leave one without the other.
+    await db.flush()
     await _complete_planned_workout(db, user.id, payload.planned_workout_id, activity.id)
+    await db.commit()
     return await _get_or_404(db, user.id, activity.id)
 
 
@@ -164,6 +184,7 @@ async def replace_activity(
     """Replaces the activity in full, including its exercises and sets."""
     activity = await _get_or_404(db, user.id, activity_id)
     await _check_routine_ownership(db, user.id, payload.routine_id)
+    await _check_exercises_exist(db, payload)
     activity.routine_id = payload.routine_id
     activity.title = payload.title
     activity.description = payload.description

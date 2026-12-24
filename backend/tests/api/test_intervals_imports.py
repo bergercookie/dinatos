@@ -93,7 +93,7 @@ async def test_preview_lists_activities_without_writing_anything(client: AsyncCl
 async def test_preview_flags_a_workout_hevy_already_synced(client: AsyncClient) -> None:
     await client.post(
         "/activities",
-        json={"title": "Leg Day", "started_at": "2026-03-02T18:05:00", "exercises": []},
+        json={"title": "Leg Day", "started_at": "2026-03-02T18:05:00Z", "exercises": []},
     )
 
     by_id = {a["id"]: a for a in (await _preview(client)).json()["activities"]}
