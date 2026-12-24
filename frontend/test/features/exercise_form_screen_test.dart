@@ -92,4 +92,73 @@ void main() {
       expect(checkbox.onChanged, isNotNull);
     }
   });
+
+  testWidgets('a custom exercise instructions can be read and edited in the app', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final dio = MockDio();
+    when(() => dio.get<Map<String, dynamic>>('/exercises/2')).thenAnswer(
+      (_) async => Response(
+        requestOptions: RequestOptions(path: '/exercises/2'),
+        statusCode: 200,
+        data: {
+          'id': 2,
+          'name': 'My Custom Move',
+          'tracks_weight': true,
+          'tracks_reps': true,
+          'tracks_distance': false,
+          'tracks_duration': false,
+          'is_custom': true,
+          'instructions': '1. Set up.',
+        },
+      ),
+    );
+    when(() => dio.patch<Map<String, dynamic>>('/exercises/2', data: any(named: 'data')))
+        .thenAnswer(
+          (_) async => Response(
+            requestOptions: RequestOptions(path: '/exercises/2'),
+            statusCode: 200,
+            data: {
+              'id': 2,
+              'name': 'My Custom Move',
+              'tracks_weight': true,
+              'tracks_reps': true,
+              'tracks_distance': false,
+              'tracks_duration': false,
+              'is_custom': true,
+              'instructions': '1. Set up.\n2. Lift.',
+            },
+          ),
+        );
+    final container = ProviderContainer(overrides: [dioProvider.overrideWithValue(dio)]);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MaterialApp(home: ExerciseFormScreen(exerciseId: 2)),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final field = find.widgetWithText(TextFormField, 'Instructions (optional)');
+    expect(field, findsOneWidget);
+    expect(tester.widget<TextFormField>(field).enabled, isTrue);
+    expect(find.text('1. Set up.'), findsOneWidget);
+
+    await tester.enterText(field, '1. Set up.\n2. Lift.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final sent =
+        verify(
+              () =>
+                  dio.patch<Map<String, dynamic>>('/exercises/2', data: captureAny(named: 'data')),
+            ).captured.single
+            as Map<String, dynamic>;
+    expect(sent['instructions'], '1. Set up.\n2. Lift.');
+  });
 }
