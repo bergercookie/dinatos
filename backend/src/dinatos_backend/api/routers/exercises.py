@@ -24,6 +24,7 @@ from dinatos_backend.schemas.exercise import (
     ExerciseTutorialRead,
     ExerciseUpdate,
 )
+from dinatos_backend.services import exercise_search
 from dinatos_backend.services.tutorials import ExerciseTutorial, TutorialProvider
 from dinatos_backend.services.tutorials.workoutx import GIF_ID_RE, WorkoutXProvider
 
@@ -113,14 +114,22 @@ async def list_exercises(
     don't ask for a page.
     """
     query = select(Exercise).order_by(Exercise.name).options(_WITH_MUSCLES)
-    if search:
-        query = query.where(Exercise.name.ilike(f"%{search}%"))
     if muscle is not None:
         query = query.where(Exercise.muscles.any(ExerciseMuscle.muscle == muscle))
     if equipment is not None:
         query = query.where(Exercise.equipment == equipment)
     if is_custom is not None:
         query = query.where(Exercise.is_custom.is_(is_custom))
+    if search:
+        # Forgiving matching (hyphens, spacing, typos -- see services/
+        # exercise_search) can't be expressed as one SQL LIKE, so a search
+        # narrows in Python over the rows the other filters already left.
+        rows = list((await db.execute(query)).scalars())
+        rows = [row for row in rows if exercise_search.matches(row.name, search)]
+        response.headers["X-Total-Count"] = str(len(rows))
+        if limit is not None:
+            rows = rows[offset : offset + limit]
+        return rows
     total = await db.scalar(select(func.count()).select_from(query.subquery()))
     response.headers["X-Total-Count"] = str(total or 0)
     if limit is not None:

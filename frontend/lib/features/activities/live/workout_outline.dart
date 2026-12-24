@@ -20,9 +20,13 @@ class OutlineEntry {
     required this.timesAdded,
     required this.doneSets,
     required this.totalSets,
+    required this.indices,
   });
 
   final String name;
+
+  /// Where each copy of this exercise sits in the workout, in workout order.
+  final List<int> indices;
 
   /// Zero-based place of the first time this exercise was added.
   final int workoutPosition;
@@ -67,6 +71,7 @@ List<OutlineEntry> buildOutline({
           timesAdded: counts[e.exerciseId]!,
           doneSets: e.completedSets.length,
           totalSets: e.sets.length,
+          indices: [i],
         ),
       );
     }
@@ -87,6 +92,10 @@ List<OutlineEntry> buildOutline({
           timesAdded: counts[id]!,
           doneSets: copies.fold(0, (sum, e) => sum + e.completedSets.length),
           totalSets: copies.fold(0, (sum, e) => sum + e.sets.length),
+          indices: [
+            for (var k = 0; k < exercises.length; k++)
+              if (exercises[k].exerciseId == id) k,
+          ],
         ),
       );
     }
@@ -101,6 +110,32 @@ List<OutlineEntry> buildOutline({
   return rows;
 }
 
+/// Every set of the exercises at [indices] ticked off as done (or all
+/// unticked, when [done] is false). A set left empty takes the routine's
+/// suggested reps or duration, as the set's own tick does; its weight and
+/// distance stay as they were. Returns the updated exercises, by index.
+Map<int, ActivityExercise> withAllSetsDone(
+  List<ActivityExercise> exercises,
+  List<int> indices, {
+  required bool done,
+}) {
+  return {
+    for (final i in indices)
+      i: exercises[i].copyWith(
+        sets: [
+          for (final set in exercises[i].sets)
+            done
+                ? set.copyWith(
+                    completed: true,
+                    reps: set.reps ?? set.suggestedReps,
+                    durationSeconds: set.durationSeconds ?? set.suggestedDurationSeconds,
+                  )
+                : set.copyWith(completed: false),
+        ],
+      ),
+  };
+}
+
 /// A separate page listing the live workout's exercises, so a long session can
 /// be scanned without scrolling the workout itself.
 class WorkoutOutlineScreen extends ConsumerStatefulWidget {
@@ -113,6 +148,18 @@ class WorkoutOutlineScreen extends ConsumerStatefulWidget {
 class _WorkoutOutlineScreenState extends ConsumerState<WorkoutOutlineScreen> {
   OutlineOrder _order = OutlineOrder.workout;
   bool _showDuplicates = true;
+
+  /// Ticks every set of the row's exercise (all its copies) done, or unticks
+  /// them all when they are already all done.
+  void _toggleAllSets(OutlineEntry row) {
+    final session = ref.read(liveActivityProvider);
+    if (session == null) return;
+    final updated = withAllSetsDone(session.exercises, row.indices, done: !row.allDone);
+    final notifier = ref.read(liveActivityProvider.notifier);
+    for (final entry in updated.entries) {
+      notifier.updateExerciseAt(entry.key, entry.value);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -164,7 +211,7 @@ class _WorkoutOutlineScreenState extends ConsumerState<WorkoutOutlineScreen> {
                 padding: EdgeInsets.symmetric(vertical: AppSpacing.xl),
                 child: Center(child: Text('No exercises in this workout yet.')),
               ),
-            for (final row in rows) _OutlineRow(entry: row),
+            for (final row in rows) _OutlineRow(entry: row, onToggle: () => _toggleAllSets(row)),
           ],
         ),
       ),
@@ -173,19 +220,23 @@ class _WorkoutOutlineScreenState extends ConsumerState<WorkoutOutlineScreen> {
 }
 
 class _OutlineRow extends StatelessWidget {
-  const _OutlineRow({required this.entry});
+  const _OutlineRow({required this.entry, required this.onToggle});
 
   final OutlineEntry entry;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        entry.allDone ? Icons.check_circle : Icons.radio_button_unchecked,
-        color: entry.allDone ? Colors.green.shade600 : scheme.onSurfaceVariant,
-        semanticLabel: entry.allDone ? 'All sets done' : 'Sets not all done',
+      leading: IconButton(
+        tooltip: entry.allDone ? 'Undo all sets' : 'Complete all sets',
+        onPressed: entry.totalSets == 0 ? null : onToggle,
+        icon: Icon(
+          entry.allDone ? Icons.check_circle : Icons.radio_button_unchecked,
+          color: entry.allDone ? Colors.green.shade600 : scheme.onSurfaceVariant,
+        ),
       ),
       title: Text(entry.name),
       subtitle: Text(

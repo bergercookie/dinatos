@@ -466,6 +466,11 @@ class _LiveExerciseCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final notifier = ref.read(liveActivityProvider.notifier);
+    final showCompleted = ref.watch(showCompletedSetsProvider);
+    // With completed sets hidden, an exercise whose sets are all done goes
+    // away entirely (collapsed or expanded) rather than leaving an empty card.
+    final allDone = exercise.sets.isNotEmpty && exercise.sets.every((s) => s.completed);
+    if (!showCompleted && allDone) return const SizedBox.shrink();
     return ActivityExerciseCard(
       exercise: exercise,
       catalogExercise: catalogExercise,
@@ -473,7 +478,7 @@ class _LiveExerciseCard extends ConsumerWidget {
       records: ref.watch(exerciseRecordsProvider(exercise.exerciseId)).valueOrNull,
       supersetLabel: supersetLabel,
       collapsible: true,
-      hideCompletedSets: !ref.watch(showCompletedSetsProvider),
+      hideCompletedSets: !showCompleted,
       onChanged: (updated) => notifier.updateExerciseAt(index, updated),
       onRemove: () => notifier.removeExerciseAt(index),
       onDuplicate: () => notifier.duplicateExerciseAt(index),

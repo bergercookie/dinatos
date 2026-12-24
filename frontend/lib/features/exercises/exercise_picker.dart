@@ -8,6 +8,7 @@ import '../../models/equipment.dart';
 import '../../models/exercise.dart';
 import '../../models/muscle_group.dart';
 import '../activities/activities_providers.dart';
+import 'exercise_search.dart';
 import 'exercises_providers.dart';
 
 /// Opens a picker over [exercises] and resolves with the chosen [Exercise],
@@ -50,7 +51,7 @@ class _ExercisePickerSheetState extends ConsumerState<_ExercisePickerSheet> {
   ExerciseSource _source = ExerciseSource.all;
 
   bool _matches(Exercise e, String query) {
-    if (query.isNotEmpty && !e.name.toLowerCase().contains(query)) return false;
+    if (query.isNotEmpty && !exerciseMatchesSearch(e.name, query)) return false;
     if (_muscles.isNotEmpty &&
         !e.primaryMuscles.any(_muscles.contains) &&
         !e.secondaryMuscles.any(_muscles.contains)) {
